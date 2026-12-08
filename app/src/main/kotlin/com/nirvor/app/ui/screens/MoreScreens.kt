@@ -83,7 +83,7 @@ fun MoreScreen(
         item { MenuRow(Glyph.Swap, C.OrangeA, C.OrangeB, "Lend & Borrow", "দেনা-পাওনা ও কিস্তি", onLedger) }
         item { MenuRow(Glyph.Grid, Color(0xFF5B8DEF), Color(0xFF3B5BDB), "Tool Box", "দরকারি সব টুল এক জায়গায়", onTools) }
         item { MenuRow(Glyph.MoonStar, Color(0xFF0E9F6E), Color(0xFF065F46), "Islamic Tools", "নামাজ, কিবলা, কুরআন, দোয়া", onIslamic) }
-        item { MenuRow(Glyph.Gamepad, Color(0xFFEF6C3A), Color(0xFFB93815), "Game Hub", "ক্যারাম, ১৬ গুটি, কলম ফাইট, বাঘবন্দি", onGames) }
+        item { MenuRow(Glyph.Gamepad, Color(0xFFEF6C3A), Color(0xFFB93815), "Game Hub", "ক্যারাম, ১৬ গুটি, দাগ টানা, কলম ফাইট, বাঘবন্দি", onGames) }
         item { MenuRow(Glyph.Bell, C.PurpleA, C.PurpleB, "Upcoming Reminders", "রিমাইন্ডার", onReminders) }
         item { MenuRow(Glyph.Target, C.HabGreenA, C.HabGreenB, "Today's Habit", "হ্যাবিট", onHabits) }
         item { MenuRow(Glyph.Note, C.NotesIconA, C.NotesIconB, "Quick Notes", "নোট", onNotes) }
@@ -126,7 +126,7 @@ fun ProfileScreen(vm: MainViewModel, bottomPadding: Dp, onBack: () -> Unit) {
         if (uri != null) vm.setPhoto(uri)
     }
 
-    PageScaffold("Profile", "নাম ও ছবি", onBack = onBack, bottomPadding = bottomPadding) {
+    PageScaffold("Profile", "নাম, ছবি ও অ্যাকাউন্ট", onBack = onBack, bottomPadding = bottomPadding) {
         item {
             ListCard {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -213,6 +213,15 @@ fun ProfileScreen(vm: MainViewModel, bottomPadding: Dp, onBack: () -> Unit) {
                     RText("সেভ করুন", 22, FontWeight.SemiBold, Color.White)
                 }
             }
+        }
+        item {
+            // the app's account: log in, sign up or log out (guest mode is fine without it)
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            com.nirvor.app.ui.games.AccountPanel(
+                com.nirvor.app.games.PlayerProfile.of(ctx),
+                Color(0xFF0BA765),
+                "এক অ্যাকাউন্টে পুরো অ্যাপ, অনলাইন খেলাও",
+            )
         }
     }
 }

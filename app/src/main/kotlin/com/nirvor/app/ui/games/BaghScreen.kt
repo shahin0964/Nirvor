@@ -186,8 +186,10 @@ private fun BaghBoardView(profile: GameProfile, match: BaghMatch, skin: Pair<Str
     val c = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFE9C48F, 0xFF8A5523, 0xFF5A3512)).map { Color(it) }
     val tap by rememberUpdatedState(onTap)
     val measurer = rememberTextMeasurer()
+    val tilt = profile.player.tilt
+    val lift = if (tilt) 0.32f else 0f
     Canvas(
-        modifier.pointerInput(Unit) {
+        modifier.tableTilt(tilt).pointerInput(Unit) {
             detectTapGestures { pos ->
                 val g = BaghGeo(Size(size.width.toFloat(), size.height.toFloat()))
                 val p = (0 until BaghBoard.SIZE).minBy { hypot(g.at(it).x - pos.x, g.at(it).y - pos.y) }
@@ -198,6 +200,7 @@ private fun BaghBoardView(profile: GameProfile, match: BaghMatch, skin: Pair<Str
         val g = BaghGeo(size)
         val s = match.state
         val e = g.cell * 0.12f
+        if (tilt) slabEdge(g.frameAt, Size(g.frame, g.frame), g.cell * 0.3f, c[1], g.cell * 0.22f)
         drawRoundRect(c[1], g.frameAt, Size(g.frame, g.frame), CornerRadius(g.cell * 0.3f))
         drawRoundRect(c[0], g.frameAt + Offset(e, e), Size(g.frame - e * 2, g.frame - e * 2), CornerRadius(g.cell * 0.22f))
         BaghBoard.edges.forEach { (a, b) -> drawLine(c[2], g.at(a), g.at(b), g.cell * 0.035f) }
@@ -209,14 +212,14 @@ private fun BaghBoardView(profile: GameProfile, match: BaghMatch, skin: Pair<Str
             val k = s.cells[p].toInt()
             if (k == 0 || p == mv?.from) continue
             if (p == mv?.eats && match.progress > 0.6f) continue
-            piece(measurer, g.at(p), g.cell, k, skin, k == TIGER && s.tigerStuck(p))
+            piece(measurer, g.at(p), g.cell, k, skin, k == TIGER && s.tigerStuck(p), lift)
         }
         if (mv != null) {
             val to = g.at(mv.to)
-            if (mv.from < 0) piece(measurer, to, g.cell * match.progress.coerceAtLeast(0.2f), GOAT, skin, false)
+            if (mv.from < 0) piece(measurer, to, g.cell * match.progress.coerceAtLeast(0.2f), GOAT, skin, false, lift)
             else {
                 val a = g.at(mv.from)
-                piece(measurer, a + (to - a) * match.progress, g.cell * 1.1f, s.cells[mv.from].toInt(), skin, false)
+                piece(measurer, a + (to - a) * match.progress, g.cell * 1.1f, s.cells[mv.from].toInt(), skin, false, lift * 1.6f)
             }
         }
         if (match.selected >= 0 && mv == null) {
@@ -232,10 +235,12 @@ private fun BaghBoardView(profile: GameProfile, match: BaghMatch, skin: Pair<Str
     }
 }
 
-private fun DrawScope.piece(m: TextMeasurer, at: Offset, cell: Float, kind: Int, skin: Pair<String, String>, stuck: Boolean) {
+private fun DrawScope.piece(m: TextMeasurer, base: Offset, cell: Float, kind: Int, skin: Pair<String, String>, stuck: Boolean, lift: Float = 0f) {
     val r = cell * if (kind == TIGER) 0.39f else 0.34f
-    drawCircle(Color.Black.copy(alpha = 0.25f), r, at + Offset(0f, r * 0.14f))
-    drawCircle(if (stuck) Color(0xFFB9BEC6) else if (kind == TIGER) Color(0xFFFFB057) else Color(0xFFF7F3EA), r, at)
+    val face = if (stuck) Color(0xFFB9BEC6) else if (kind == TIGER) Color(0xFFFFB057) else Color(0xFFF7F3EA)
+    val at = if (lift > 0f) pieceSide(base, r, face, r * lift) else base
+    if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.25f), r, at + Offset(0f, r * 0.14f))
+    drawCircle(face, r, at)
     drawCircle(Color.Black.copy(alpha = 0.3f), r, at, style = Stroke(r * 0.07f))
     val t = m.measure(if (kind == TIGER) skin.first else skin.second, TextStyle(fontSize = (r * 1.15f).toSp()))
     drawText(t, topLeft = at - Offset(t.size.width / 2f, t.size.height / 2f))

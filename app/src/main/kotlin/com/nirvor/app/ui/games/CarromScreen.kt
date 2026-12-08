@@ -241,8 +241,10 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
     val strike = (profile.equipped(Slot.Striker)?.colors ?: listOf(0xFFFFF7E6, 0xFFC0392B)).map { Color(it) }
     val release by rememberUpdatedState(onRelease)
     val can by rememberUpdatedState(myTurn)
+    val tilt = profile.player.tilt
+    val lift = if (tilt) 0.24f else 0f
     Canvas(
-        modifier.pointerInput(match) {
+        modifier.tableTilt(tilt).pointerInput(match) {
             detectDragGestures(
                 onDragStart = { if (can) match.pull = Offset.Zero },
                 onDragEnd = { release() },
@@ -255,15 +257,16 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
         },
     ) {
         val g = CarromGeo(size, flip)
+        if (tilt) slabEdge(Offset(g.left, g.top), Size(g.side, g.side), 46 * g.k, board[1], 30 * g.k)
         drawBoard(g, board)
         val s = match.state
         val run = match.run
         if (run == null) {
-            for (i in 0 until Carrom.COINS) if (s.table.on[i]) coin(g, g.at(s.table.x[i], s.table.y[i]), i, coins, 1f)
+            for (i in 0 until Carrom.COINS) if (s.table.on[i]) coin(g, g.at(s.table.x[i], s.table.y[i]), i, coins, 1f, lift)
             if (match.result == null) {
                 val at = g.at(match.striker.toDouble(), Carrom.baseY(s.turn))
                 aimOf(match.pull)?.takeIf { fits }?.let { guide(g, match, it) }
-                striker(g, at, strike, if (fits) 1f else 0.5f)
+                striker(g, at, strike, if (fits) 1f else 0.5f, lift)
                 if (!fits) drawCircle(Color.Red, Carrom.STRIKER.toFloat() * g.k, at, style = Stroke(3f * g.k))
             }
         } else {
@@ -286,7 +289,7 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
                 val y = a[i * 2 + 1]
                 val nx = if (b[i * 2].isNaN()) x else x + (b[i * 2] - x) * t
                 val ny = if (b[i * 2].isNaN()) y else y + (b[i * 2 + 1] - y) * t
-                if (i == Carrom.STRIKER_AT) striker(g, g.at(nx, ny), strike, 1f) else coin(g, g.at(nx, ny), i, coins, 1f)
+                if (i == Carrom.STRIKER_AT) striker(g, g.at(nx, ny), strike, 1f, lift) else coin(g, g.at(nx, ny), i, coins, 1f, lift)
             }
         }
     }
@@ -351,11 +354,12 @@ private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>) {
     }
 }
 
-private fun DrawScope.coin(g: CarromGeo, at: Offset, i: Int, colors: List<Color>, scale: Float) {
+private fun DrawScope.coin(g: CarromGeo, base: Offset, i: Int, colors: List<Color>, scale: Float, lift: Float = 0f) {
     val c = if (i == Carrom.QUEEN) Color(0xFFD3193B) else if (i < 9) colors[0] else colors[1]
     val r = Carrom.COIN.toFloat() * g.k * scale
     if (r <= 0) return
-    drawCircle(Color.Black.copy(alpha = 0.3f), r, at + Offset(r * 0.12f, r * 0.2f))
+    val at = if (lift > 0f) pieceSide(base, r, c, r * lift) else base
+    if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.3f), r, at + Offset(r * 0.12f, r * 0.2f))
     drawCircle(Brush.radialGradient(listOf(lerp(c, Color.White, 0.4f), c, lerp(c, Color.Black, 0.18f)), at - Offset(r * 0.35f, r * 0.4f), r * 1.7f), r, at)
     val ring = if (c.red + c.green + c.blue > 1.5f) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.3f)
     drawCircle(ring, r * 0.95f, at, style = Stroke(r * 0.07f))
@@ -364,10 +368,11 @@ private fun DrawScope.coin(g: CarromGeo, at: Offset, i: Int, colors: List<Color>
     if (i == Carrom.QUEEN) drawCircle(Color(0xFFFFD54A), r * 0.2f, at)
 }
 
-private fun DrawScope.striker(g: CarromGeo, at: Offset, c: List<Color>, scale: Float) {
+private fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale: Float, lift: Float = 0f) {
     val r = Carrom.STRIKER.toFloat() * g.k * scale
     if (r <= 0) return
-    drawCircle(Color.Black.copy(alpha = 0.34f), r, at + Offset(r * 0.12f, r * 0.2f))
+    val at = if (lift > 0f) pieceSide(base, r, c[0], r * lift) else base
+    if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.34f), r, at + Offset(r * 0.12f, r * 0.2f))
     drawCircle(Brush.radialGradient(listOf(lerp(c[0], Color.White, 0.5f), c[0]), at - Offset(r * 0.35f, r * 0.4f), r * 1.6f), r, at)
     drawCircle(c[1], r * 0.88f, at, style = Stroke(r * 0.12f))
     for (i in 0 until 6) {

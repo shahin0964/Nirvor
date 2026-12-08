@@ -179,8 +179,9 @@ private fun KolomTable(profile: GameProfile, match: KolomMatch, me: Int, myTurn:
     val release by rememberUpdatedState(onRelease)
     val can by rememberUpdatedState(myTurn)
     val flip = me == 2
+    val tilt = profile.player.tilt
     Canvas(
-        modifier.pointerInput(match) {
+        modifier.tableTilt(tilt).pointerInput(match) {
             detectDragGestures(
                 onDragStart = { o ->
                     val g = KolomGeo(Size(size.width.toFloat(), size.height.toFloat()), flip)
@@ -207,7 +208,8 @@ private fun KolomTable(profile: GameProfile, match: KolomMatch, me: Int, myTurn:
         val g = KolomGeo(size, flip)
         val w = Size(Kolom.W.toFloat() * g.k, Kolom.H.toFloat() * g.k)
         val e = EDGE * g.k
-        drawRoundRect(Color.Black.copy(alpha = 0.22f), g.corner + Offset(8 * g.k, 14 * g.k), w, CornerRadius(14 * g.k))
+        if (tilt) slabEdge(g.corner, w, 14 * g.k, table[1], 22 * g.k)
+        else drawRoundRect(Color.Black.copy(alpha = 0.22f), g.corner + Offset(8 * g.k, 14 * g.k), w, CornerRadius(14 * g.k))
         drawRoundRect(table[1], g.corner, w, CornerRadius(14 * g.k))
         drawRoundRect(table[0], g.corner + Offset(e / 4, e / 4), Size(w.width - e / 2, w.height - e / 2), CornerRadius(10 * g.k))
         for (i in 1..11) {

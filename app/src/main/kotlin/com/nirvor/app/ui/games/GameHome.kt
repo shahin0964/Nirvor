@@ -39,6 +39,7 @@ import com.nirvor.app.games.BotLevel
 import com.nirvor.app.games.BuyResult
 import com.nirvor.app.games.Counter
 import com.nirvor.app.games.Economy
+import com.nirvor.app.games.Hub
 import com.nirvor.app.games.GameId
 import com.nirvor.app.games.GameProfile
 import com.nirvor.app.games.Slot
@@ -71,11 +72,15 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
             GameId.Carrom -> CarromScreen(profile, shown, r, exit)
             GameId.KolomFight -> KolomScreen(profile, shown, r, exit)
             GameId.BaghBondi -> BaghScreen(profile, shown, r, exit)
+            GameId.DagTana -> DagScreen(profile, shown, r, exit)
         }
         return
     }
     if (lobby) {
-        OnlineLobby(profile, onBack = { lobby = false }) {
+        OnlineLobby(profile, onBack = { lobby = false }, onBot = {
+            lobby = false
+            rival = onlineBot(game)
+        }) {
             lobby = false
             rival = Rival.Online(it)
         }
@@ -83,16 +88,45 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
     }
 
     BackHandler(enabled = tab != 0) { tab = 0 }
+    val hub = profile.hub
+    val gifts = (if (hub.dailyReady()) 1 else 0) + (if (hub.freeSpin()) 1 else 0) + (if (hub.freeBoxIn() == 0L) 1 else 0)
+    val passReady = Hub.TIERS.indices.count { hub.tierReady(it, false) || hub.tierReady(it, true) }
     ToolScaffold(game.title, game.sub, onBack) {
         ProfileHeader(game, profile, shown)
-        GameTabs(listOf("🎮 খেলা", "🛒 স্টোর", "📊 হিসাব"), tab, Color(game.colorB)) { tab = it }
+        HubTabs(
+            listOf(
+                "🎮" to "খেলা",
+                "🎁" to "পুরস্কার" + if (gifts > 0) " ${bnNum(gifts)}" else "",
+                "🎉" to "ইভেন্ট" + if (passReady > 0) " ${bnNum(passReady)}" else "",
+                "🛒" to "স্টোর",
+                "📊" to "হিসাব",
+            ),
+            tab,
+            Color(game.colorB),
+        ) { tab = it }
         when (tab) {
             0 -> PlayTab(profile, onOnline = { lobby = true }) { rival = it }
-            1 -> StoreTab(game, profile)
+            1 -> RewardsTab(profile)
+            2 -> EventPass(profile, java.time.LocalDate.now().toEpochDay())
+            3 -> {
+                PremiumStore(profile)
+                StoreTab(game, profile)
+            }
             else -> ProfileTab(profile)
         }
     }
 }
+
+private val botNames = listOf("রাফি", "তানভীর", "সাকিব", "নুসরাত", "মিম", "আরিফ", "জয়", "রিয়া", "সজীব", "তামিম", "লিমা", "ফাহিম")
+private val botFaces = listOf("😎", "🦁", "🐯", "🦅", "👨‍🌾", "🙂")
+
+/** The bot that plays when no person is found online. Medium or hard, never easy. */
+private fun onlineBot(game: GameId): Rival.Bot = Rival.Bot(
+    if (kotlin.random.Random.nextInt(100) < 60) BotLevel.Medium else BotLevel.Hard,
+    if (game == GameId.BaghBondi) 1 + kotlin.random.Random.nextInt(2) else 1,
+    botNames.random(),
+    botFaces.random(),
+)
 
 @Composable
 internal fun GameTabs(labels: List<String>, selected: Int, color: Color, onSelect: (Int) -> Unit) {
@@ -135,25 +169,6 @@ private fun PlayTab(profile: GameProfile, onOnline: () -> Unit, onPlay: (Rival) 
     var rules by remember { mutableStateOf(false) }
     // বাঘবন্দি: which side the player takes against the bot
     var side by rememberSaveable { mutableIntStateOf(1) }
-
-    val ready = profile.dailyReady()
-    val number = profile.dailyNumber()
-    val (dCoins, dGems) = Economy.daily(number)
-    GameCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RText("🎁", 34, FontWeight.Normal, C.Ink)
-            Spacer(Modifier.width(14.r))
-            Column(Modifier.weight(1f)) {
-                RText("দৈনিক পুরস্কার · দিন ${bnNum((number - 1) % 7 + 1)}", 20, FontWeight.SemiBold, C.Ink)
-                RText("🪙 ${bnNum(dCoins)}" + if (dGems > 0) "   💎 ${bnNum(dGems)}" else "", 17, FontWeight.Medium, C.StatLabel)
-            }
-            SmallButton(if (ready) "নিন" else "কাল আসুন", TGreen, ready) {
-                profile.takeDaily()?.let { (c, g) ->
-                    Toast.makeText(context, "🪙 +${bnNum(c)}" + if (g > 0) "  💎 +${bnNum(g)}" else "", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
 
     GameCard {
         RText("🤖 বটের সাথে", 21, FontWeight.Bold, C.Ink)
@@ -215,6 +230,8 @@ private fun rulesOf(game: GameId): String = when (game) {
         "• নিজের কলমে আঙুল রেখে পেছনে টেনে ছাড়ুন। যেখানে ধরবেন সেখানে টোকা লাগবে, মাথায় ধরলে কলম ঘুরবে।\n• বিপক্ষের কলম টেবিল থেকে ফেললে রাউন্ড জয়।\n• নিজের কলম পড়লে রাউন্ড হার, দুটো পড়লেও।\n• আগে ৩ রাউন্ড জিতলে ম্যাচ জয়।"
     GameId.BaghBondi ->
         "• ৪টা বাঘ, ২০টা ছাগল। ছাগল আগে চাল দেয়।\n• প্রথমে ছাগল একটা একটা করে খালি ঘরে বসে। ২০টা বসার পর ছাগল চলতে পারে।\n• বাঘ পাশের ছাগলের ওপর দিয়ে সোজা লাফ দিয়ে খায়, এক চালে একটা।\n• বাঘ ৫টা ছাগল খেলে জেতে, সব বাঘ আটকে গেলে ছাগল জেতে।\n• টানা ৬০ চালে কিছু না হলে ড্র।"
+    GameId.DagTana ->
+        "• ৬×৬ বিন্দু, মাঝে ২৫টা ঘর।\n• পালা করে দুটো পাশাপাশি বিন্দুর মাঝে একটা দাগ টানুন (দাগের জায়গায় ছুঁয়ে দিন)।\n• যে দাগে কোনো ঘরের চার দিক বন্ধ হয়, সেই ঘর তার, আর সে আবার দাগ টানবে।\n• কোনো ঘরে তৃতীয় দাগ দিলে বিপক্ষ ঘরটা নিয়ে নিতে পারে, সাবধান!\n• বেশি ঘর দখল করলে জয় (১৩টা হলেই জেতা নিশ্চিত)।"
 } + "\n• এক ফোনে দুজনের খেলায় XP বা কয়েন নেই।\n• অনলাইনে প্রতি চালে ৯০ সেকেন্ড সময়।"
 
 @Composable
@@ -292,11 +309,13 @@ private fun StoreCell(item: StoreItem, profile: GameProfile, modifier: Modifier,
             .clip(RoundedCornerShape(22.r))
             .background(Color.White)
             .border(if (used) 2.5.r else 1.r, if (used) TGreen else C.TodayBorder, RoundedCornerShape(22.r))
+            // premium (gem) things shine and glow
+            .then(if (item.gems) Modifier.shine(0.35f).glowBorder(Rainbow, 22.r) else Modifier)
             .clickable(enabled = !used && !locked, onClick = onTap)
             .padding(16.r),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ItemPreview(item)
+        Box(if (item.gems) Modifier.bob(5f) else Modifier) { ItemPreview(item) }
         Spacer(Modifier.height(10.r))
         RText(item.name, 19, FontWeight.SemiBold, C.Ink)
         if (item.note.isNotEmpty()) RText(item.note, 15, FontWeight.Normal, C.StatLabelBn, maxLines = 2, align = TextAlign.Center)

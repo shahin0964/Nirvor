@@ -50,6 +50,9 @@ object Events {
 
     fun dailyName(day: Long) = DAILY_NAMES[Math.floorMod(day, DAILY_NAMES.size.toLong()).toInt()]
 
+    /** Every game has its own event each week, with its own name. */
+    fun gameEventName(game: GameId, day: Long) = WEEKLY_NAMES[Math.floorMod(weekOf(day) + game.ordinal * 5L, WEEKLY_NAMES.size.toLong()).toInt()]
+
     fun weeklyName(day: Long) = WEEKLY_NAMES[Math.floorMod(weekOf(day), WEEKLY_NAMES.size.toLong()).toInt()]
 
     /** The game of the day: double coins. */
@@ -63,6 +66,7 @@ object Events {
         GameId.Carrom -> 5
         GameId.KolomFight -> 2
         GameId.BaghBondi -> 2
+        GameId.DagTana -> 10
     }
 
     fun daily(day: Long): List<Mission> = GameId.entries.map { game ->

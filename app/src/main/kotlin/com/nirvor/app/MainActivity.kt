@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                         if (!done) {
                             SplashScreen(durationMs = splashDuration, onFinished = { splashDone = true })
                         } else {
-                            NirvorRoot()
+                            com.nirvor.app.ui.auth.AuthGate { NirvorRoot() }
                         }
                     }
                 }

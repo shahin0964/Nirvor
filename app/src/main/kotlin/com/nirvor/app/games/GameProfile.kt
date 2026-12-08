@@ -44,8 +44,25 @@ class GameProfile private constructor(context: Context, val game: GameId) {
     val player = PlayerProfile.of(context)
     private val sp = context.applicationContext.getSharedPreferences("nirvor_game_" + game.name, Context.MODE_PRIVATE)
 
+    /** This game's own level, XP, coins, gems and store things: every game keeps its own. */
     var data by mutableStateOf(load())
         private set
+
+    /** This game's daily reward, spin, boxes, VIP, frames and weekly event pass. */
+    val hub = Hub(context, this)
+
+    /** Pays [price] coins or gems of this game; false when there is not enough. */
+    fun spend(price: Int, inGems: Boolean): Boolean {
+        val d = data
+        if ((if (inGems) d.gems else d.coins) < price) return false
+        save(if (inGems) d.copy(gems = d.gems - price) else d.copy(coins = d.coins - price))
+        return true
+    }
+
+    fun addCounter(name: String, n: Int) {
+        val d = data
+        save(d.copy(counters = d.counters + (name to d.counter(name) + n)))
+    }
 
     init {
         // v2.1.35 kept avatars inside the game
@@ -98,29 +115,12 @@ class GameProfile private constructor(context: Context, val game: GameId) {
         return true
     }
 
-    // Clock moved back: the day already taken is "later" than today, so it is not given twice.
-    fun dailyReady(): Boolean = LocalDate.now().toEpochDay() > data.dailyDay
+    // The daily reward of this game (see [Hub]).
+    fun dailyReady(): Boolean = hub.dailyReady()
 
-    /** Number (1…) of the daily reward that can be taken now or comes next. */
-    fun dailyNumber(): Int {
-        val today = LocalDate.now().toEpochDay()
-        return if (today - data.dailyDay <= 1) data.dailyStreak + 1 else 1
-    }
+    fun dailyNumber(): Int = hub.dailyNumber()
 
-    fun takeDaily(): Pair<Int, Int>? {
-        if (!dailyReady()) return null
-        val number = dailyNumber()
-        val (coins, gems) = Economy.daily(number)
-        save(
-            data.copy(
-                coins = data.coins + coins,
-                gems = data.gems + gems,
-                dailyDay = LocalDate.now().toEpochDay(),
-                dailyStreak = number,
-            )
-        )
-        return coins to gems
-    }
+    fun takeDaily(): Pair<Int, Int>? = hub.takeDaily()
 
     /**
      * Writes a match against a bot ([bot]) or an online player ([bot] = null) and gives its reward.
@@ -143,7 +143,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             Outcome.Draw -> winCoins / 2
             Outcome.Loss -> if (bot == null) 10 else 5
         }
-        val coins = if (featured) baseCoins * 2 else baseCoins
+        val coins = hub.matchCoins(if (featured) baseCoins * 2 else baseCoins)
         val gems = if (!short && outcome == Outcome.Win) bot?.gems ?: Economy.ONLINE_GEMS else 0
         val boosted = d.counter(Counter.DOUBLE_XP) > 0 && xp > 0
         val gotXp = if (boosted) xp * 2 else xp
@@ -165,7 +165,10 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             coins,
             gems + if (first) Economy.FIRST_WIN_GEMS else 0,
         )
-        if (!short) player.events.record(game, outcome, bot, score, streak)
+        if (!short) {
+            player.events.record(game, outcome, bot, score, streak)
+            hub.addPoints(outcome)
+        }
         return Reward(
             gotXp,
             coins + ups * Economy.LEVEL_COINS,

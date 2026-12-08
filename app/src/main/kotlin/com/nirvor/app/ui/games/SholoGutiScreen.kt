@@ -273,8 +273,10 @@ private class Geo(size: Size, private val flip: Boolean) {
 private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifier: Modifier, pieces: List<Color>, onTap: (Int) -> Unit) {
     val board = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFE9C48F, 0xFF8A5523, 0xFF5A3512)).map { Color(it) }
     val tap = rememberUpdatedState(onTap)
+    val tilt = profile.player.tilt
+    val lift = if (tilt) 0.3f else 0f
     Canvas(
-        modifier.pointerInput(Unit) {
+        modifier.tableTilt(tilt).pointerInput(Unit) {
             detectTapGestures { pos ->
                 val geo = Geo(Size(size.width.toFloat(), size.height.toFloat()), flip)
                 val p = (0 until GutiBoard.SIZE).minByOrNull { geo.at(it).let { o -> hypot(o.x - pos.x, o.y - pos.y) } }
@@ -284,6 +286,7 @@ private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifie
     ) {
         val geo = Geo(size, flip)
         val s = match.state
+        if (tilt) slabEdge(geo.frameAt, geo.frameSize, geo.cell * 0.35f, board[1], geo.cell * 0.24f)
         drawRoundRect(board[1], geo.frameAt, geo.frameSize, CornerRadius(geo.cell * 0.35f))
         val edge = geo.cell * 0.12f
         drawRoundRect(
@@ -303,13 +306,13 @@ private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifie
         for (p in 0 until GutiBoard.SIZE) {
             val c = s.cells[p].toInt()
             if (c == 0 || p == match.movingFrom) continue
-            guti(geo.at(p), radius, pieces[c - 1])
+            guti(geo.at(p), radius, pieces[c - 1], lift)
         }
         if (match.movingFrom >= 0) {
             val a = geo.at(match.movingFrom)
             val b = geo.at(match.movingTo)
             val t = match.progress
-            guti(Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), radius * 1.12f, pieces[s.cells[match.movingFrom].toInt().coerceAtLeast(1) - 1])
+            guti(Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), radius * 1.12f, pieces[s.cells[match.movingFrom].toInt().coerceAtLeast(1) - 1], lift * 1.6f)
         }
 
         val sel = match.selected
@@ -333,8 +336,9 @@ private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifie
     }
 }
 
-private fun DrawScope.guti(at: Offset, radius: Float, color: Color) {
-    drawCircle(Color.Black.copy(alpha = 0.28f), radius, at + Offset(radius * 0.08f, radius * 0.16f))
+private fun DrawScope.guti(base: Offset, radius: Float, color: Color, lift: Float = 0f) {
+    val at = if (lift > 0f) pieceSide(base, radius, color, radius * lift) else base
+    if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.28f), radius, at + Offset(radius * 0.08f, radius * 0.16f))
     drawCircle(
         Brush.radialGradient(listOf(lighter(color), color), center = at - Offset(radius * 0.3f, radius * 0.35f), radius = radius * 1.3f),
         radius,

@@ -28,8 +28,8 @@ android {
     namespace = "com.nirvor.app"
     compileSdk = 35
 
-    val appVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 14
-    val appVersionName = (project.findProperty("versionName") as? String) ?: "2.1.4"
+    val appVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 15
+    val appVersionName = (project.findProperty("versionName") as? String) ?: "2.2.0"
 
     defaultConfig {
         applicationId = "com.nirvor.app"

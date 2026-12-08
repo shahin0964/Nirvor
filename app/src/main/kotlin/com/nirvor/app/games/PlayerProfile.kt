@@ -10,6 +10,10 @@ class PlayerProfile private constructor(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("nirvor_player", Context.MODE_PRIVATE)
     val events = EventLog(context)
 
+    init {
+        com.nirvor.app.games.net.Online.load(context)
+    }
+
     /** Shown to other players online; "" until the player writes one. */
     var nick by mutableStateOf(sp.getString("nick", "").orEmpty())
         private set
@@ -18,6 +22,10 @@ class PlayerProfile private constructor(context: Context) {
     var owned by mutableStateOf(sp.getString("avatars", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet())
         private set
     var sound by mutableStateOf(sp.getBoolean("sound", true))
+        private set
+
+    /** 2.5D boards (leaning back, pieces with height) or flat 2D. */
+    var tilt by mutableStateOf(sp.getBoolean("tilt", true))
         private set
 
     val avatarItem: StoreItem get() = Stores.avatars.firstOrNull { it.id == avatar } ?: Stores.avatars.first()
@@ -38,6 +46,11 @@ class PlayerProfile private constructor(context: Context) {
     fun switchSound() {
         sound = !sound
         sp.edit().putBoolean("sound", sound).apply()
+    }
+
+    fun switchTilt() {
+        tilt = !tilt
+        sp.edit().putBoolean("tilt", tilt).apply()
     }
 
     companion object {

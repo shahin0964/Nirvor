@@ -36,10 +36,17 @@ import com.nirvor.app.ui.tools.ToolScaffold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Finding an opponent: quick match, own room with a code, or a friend's code. */
+/** How long a quick match looks for a person before a bot takes the seat. */
+private const val QUICK_WAIT = 20_000L
+
+/**
+ * Finding an opponent: quick match, own room with a code, or a friend's code. Online play needs a
+ * login. When nobody is found in a quick match, a bot plays instead ([onBot]); it is shown as a bot.
+ */
 @Composable
-internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onReady: (Session) -> Unit) {
+internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> Unit, onReady: (Session) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
@@ -48,6 +55,8 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onReady: (Ses
     var error by remember { mutableStateOf("") }
     var typed by remember { mutableStateOf("") }
     var nick by remember { mutableStateOf(profile.player.nick) }
+    var toBot by remember { mutableStateOf(false) }
+    Online.load(context)
 
     fun stop() {
         job?.cancel()
@@ -58,13 +67,18 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onReady: (Ses
     fun start(label: String, block: suspend (Matchmaker) -> Session?) {
         if (job != null) return
         error = ""
+        toBot = false
         status = label
         job = scope.launch {
             try {
                 val s = block(Online.matchmaker(context, profile.game, profile.player))
-                if (s != null) onReady(s) else error = "এই কোডে খেলার রুম পাওয়া যায়নি"
+                if (s != null) onReady(s) else if (toBot) onBot() else error = "এই কোডে খেলার রুম পাওয়া যায়নি"
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: Online.NotSignedIn) {
+                error = "আগে লগইন করুন"
+            } catch (e: com.nirvor.app.games.net.AuthException) {
+                error = e.bn
             } catch (e: DeniedException) {
                 error = "অনলাইন সার্ভার এখনো চালু করা হয়নি"
             } catch (e: Exception) {
@@ -79,6 +93,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onReady: (Ses
     ToolScaffold("অনলাইন", profile.game.title, { if (job != null) stop() else onBack() }) {
         when {
             !Online.available -> GameCard { RText("এই বিল্ডে অনলাইন খেলা নেই", 20, FontWeight.Medium, C.Ink, maxLines = 2) }
+            !Online.signedIn -> AccountPanel(profile.player, Color(profile.game.colorB))
             profile.player.nick.isBlank() -> GameCard {
                 RText("অনলাইনে আপনার ডাকনাম", 21, FontWeight.Bold, C.Ink)
                 RText("অন্য খেলোয়াড়রা এই নাম দেখবে। আসল নাম না দিলেও চলবে।", 16, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
@@ -105,7 +120,11 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onReady: (Ses
             }
             else -> {
                 if (error.isNotEmpty()) GameCard { RText("⚠️ $error", 18, FontWeight.SemiBold, C.Danger, maxLines = 3) }
-                RoundButton("⚡ দ্রুত ম্যাচ", TGreen, Modifier.fillMaxWidth()) { start("খেলোয়াড় খোঁজা হচ্ছে…") { it.quick() } }
+                RoundButton("⚡ দ্রুত ম্যাচ", TGreen, Modifier.fillMaxWidth()) {
+                    start("খেলোয়াড় খোঁজা হচ্ছে…\nকাউকে না পেলে ২০ সেকেন্ডে বট খেলবে") { m ->
+                        withTimeoutOrNull(QUICK_WAIT) { m.quick() } ?: null.also { toBot = true }
+                    }
+                }
                 RoundButton("🏠 রুম বানান", Color(profile.game.colorB), Modifier.fillMaxWidth()) {
                     start("বন্ধুর অপেক্ষায়…") { m ->
                         val c = m.create()
@@ -126,7 +145,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onReady: (Ses
                     Spacer(Modifier.height(12.r))
                     SmallButton("ঢুকুন", TGreen, typed.length == 6) { start("রুমে ঢোকা হচ্ছে…") { it.join(typed) } }
                 }
-                RText("ডাকনাম: ${profile.player.nick}", 17, FontWeight.Medium, C.Hint)
+                RText("ডাকনাম: ${profile.player.nick} · ${Online.email}", 17, FontWeight.Medium, C.Hint, maxLines = 2)
             }
         }
     }

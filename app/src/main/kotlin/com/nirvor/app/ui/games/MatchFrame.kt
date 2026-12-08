@@ -58,7 +58,8 @@ sealed interface Rival {
         override val me = 1
     }
 
-    class Bot(val level: BotLevel, override val me: Int = 1) : Rival
+    /** [nick]: a bot that took an online seat because no person was found; shown with its name and 🤖. */
+    class Bot(val level: BotLevel, override val me: Int = 1, val nick: String? = null, val avatar: String = "🤖") : Rival
 
     class Online(val session: Session) : Rival {
         override val me get() = session.me
@@ -157,7 +158,7 @@ internal fun MatchFrame(
 
     fun seat(p: Int): Pair<String, String> = when {
         p == me -> profile.player.avatarItem.emoji to if (counted) name else "খেলোয়াড় ১"
-        bot != null -> "🤖" to "বট"
+        bot != null -> (rival as Rival.Bot).let { b -> if (b.nick != null) b.avatar to "${b.nick} 🤖" else "🤖" to "বট" }
         session != null -> session.rival.avatar.ifBlank { "🙂" } to session.rival.name.ifBlank { "খেলোয়াড়" }
         else -> "🧑" to "খেলোয়াড় ২"
     }
@@ -193,7 +194,7 @@ internal fun MatchFrame(
     }
 
     Column(Modifier.fillMaxSize().background(C.Sheet)) {
-        val sub = if (bot != null) "বট · ${bot.bn}" else if (session != null) "অনলাইন ম্যাচ" else "দুজনের খেলা"
+        val sub = if ((rival as? Rival.Bot)?.nick != null) "অনলাইন · বট খেলোয়াড়" else if (bot != null) "বট · ${bot.bn}" else if (session != null) "অনলাইন ম্যাচ" else "দুজনের খেলা"
         PageHeader(profile.game.title, sub, onBack = { if (result != null || (turns < 2 && session == null)) leave() else leaving = true })
         Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 18.r, vertical = 6.r)) {
             bar(3 - me)
@@ -210,6 +211,7 @@ internal fun MatchFrame(
             ) {
                 buttons()
                 SmallButton(if (profile.player.sound) "🔊" else "🔇", Color(profile.game.colorB)) { profile.player.switchSound() }
+                SmallButton(if (profile.player.tilt) "🧊" else "⬜", Color(profile.game.colorB)) { profile.player.switchTilt() }
             }
             Spacer(Modifier.height(6.r))
         }

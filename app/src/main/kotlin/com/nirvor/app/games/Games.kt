@@ -5,10 +5,11 @@ enum class GameId(val emoji: String, val title: String, val sub: String, val sco
     SholoGuti("⚫", "১৬ গুটি", "গ্রামবাংলার বুদ্ধির খেলা", "গুটি খান", 0xFFB7791F, 0xFF7B4A12),
     Carrom("🎯", "ক্যারাম", "স্ট্রাইকার আর গুটি", "গুটি ফেলুন", 0xFFE08E45, 0xFFA8551D),
     KolomFight("🖊️", "কলম ফাইট", "টোকা মেরে কলম ফেলে দিন", "কলম ফেলুন", 0xFF3B82F6, 0xFF1D4ED8),
-    BaghBondi("🐯", "বাঘবন্দি", "বাঘ বনাম ছাগল", "ছাগল খান বা বাঘ আটকান", 0xFFEF6C3A, 0xFFB93815);
+    BaghBondi("🐯", "বাঘবন্দি", "বাঘ বনাম ছাগল", "ছাগল খান বা বাঘ আটকান", 0xFFEF6C3A, 0xFFB93815),
+    DagTana("✏️", "দাগ টানা", "দাগ টেনে ঘর দখল", "ঘর দখল", 0xFF22A06B, 0xFF0F6B45);
 
     /** Board games have undo and hint; flick games have a longer aim line. */
-    val isBoard get() = this == SholoGuti || this == BaghBondi
+    val isBoard get() = this == SholoGuti || this == BaghBondi || this == DagTana
 
     companion object {
         fun of(name: String): GameId? = entries.firstOrNull { it.name == name }
@@ -180,7 +181,23 @@ object Stores {
         StoreItem("pn_gold", Slot.Pen, "সোনার কলম", price = 50, gems = true, level = 4, colors = listOf(0xFFF2B705, 0xFF8A5A00)),
     ) + avatars + flickPowers + exchange
 
+    /** Paper: page, frame, dots. Lines and boxes: player 1, player 2. */
+    private val dag = listOf(
+        StoreItem("dp_note", Slot.Board, "খাতার পাতা", colors = listOf(0xFFFFFDF5, 0xFF8AA4C8, 0xFF334155)),
+        StoreItem("dp_kraft", Slot.Board, "বাদামি কাগজ", price = 300, colors = listOf(0xFFE8D3B0, 0xFF8A5A2E, 0xFF4A2F14)),
+        StoreItem("dp_slate", Slot.Board, "স্লেট", price = 500, level = 2, colors = listOf(0xFF2F3E46, 0xFF6B4F2A, 0xFFE5E7EB)),
+        StoreItem("dp_grid", Slot.Board, "গ্রাফ পেপার", price = 900, level = 3, colors = listOf(0xFFEFF8FF, 0xFF2B6CB0, 0xFF1E3A5F)),
+        StoreItem("dp_neon", Slot.Board, "নিয়ন রাত", price = 25, gems = true, level = 2, colors = listOf(0xFF0B1020, 0xFF7C3AED, 0xFF67E8F9)),
+        StoreItem("dp_gold", Slot.Board, "রাজকীয় সোনা", price = 60, gems = true, level = 5, colors = listOf(0xFFFFF3C4, 0xFFB8860B, 0xFF7A5600)),
+        StoreItem("dl_classic", Slot.Piece, "নীল-লাল", colors = listOf(0xFF2563EB, 0xFFDC2626)),
+        StoreItem("dl_flag", Slot.Piece, "সবুজ-লাল", price = 250, colors = listOf(0xFF006A4E, 0xFFF42A41)),
+        StoreItem("dl_sea", Slot.Piece, "আকাশি-কমলা", price = 450, level = 2, colors = listOf(0xFF0EA5E9, 0xFFF97316)),
+        StoreItem("dl_candy", Slot.Piece, "গোলাপি-বেগুনি", price = 30, gems = true, level = 3, colors = listOf(0xFFEC4899, 0xFF7C3AED)),
+        StoreItem("dl_metal", Slot.Piece, "সোনা-রুপা", price = 50, gems = true, level = 4, colors = listOf(0xFFE5A900, 0xFF94A3B8)),
+    ) + avatars + powers + exchange
+
     fun of(game: GameId): List<StoreItem> = when (game) {
+        GameId.DagTana -> dag
         GameId.SholoGuti -> guti
         GameId.Carrom -> carrom
         GameId.KolomFight -> kolom

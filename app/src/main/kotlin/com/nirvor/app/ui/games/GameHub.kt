@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.nirvor.app.games.Economy
+import com.nirvor.app.games.Hub
+import com.nirvor.app.games.net.Online
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +60,7 @@ internal val GemInk = Color(0xFF6D28D9)
 
 internal fun gameBrush(game: GameId) = Brush.linearGradient(listOf(Color(game.colorA), Color(game.colorB)))
 
-/** More → Game Hub: the games, the events, and the one profile shared by all games. */
+/** More → Game Hub: the shared player (name, avatar, account), the games and the missions. Every game keeps its own level, coins, gems, store and rewards. */
 @Composable
 fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
     val context = LocalContext.current
@@ -65,7 +71,12 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
     val waiting = player.events.waiting(day)
     BackHandler(enabled = tab != 0) { tab = 0 }
     ToolScaffold("Game Hub", "দেশি খেলা, অফলাইন ও অনলাইন", onBack) {
-        GameTabs(listOf("🎮 গেম", "🎉 ইভেন্ট" + if (waiting > 0) " (${bnNum(waiting)})" else "", "👤 প্রোফাইল"), tab, Color(0xFFB93815)) { tab = it }
+        HubHeader(player, profiles, name)
+        HubTabs(
+            listOf("🎮" to "গেম", "🎯" to "মিশন" + if (waiting > 0) " ${bnNum(waiting)}" else "", "👤" to "আমি"),
+            tab,
+            HubInk,
+        ) { tab = it }
         when (tab) {
             0 -> GameId.entries.forEach { game -> HubCard(game, profiles.getValue(game), Events.featured(day) == game) { onOpen(game) } }
             1 -> EventsTab(player, profiles, day)
@@ -74,28 +85,94 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
     }
 }
 
+internal val HubInk = Color(0xFF3B1D7A)
+private val hubBrush = Brush.linearGradient(listOf(Color(0xFF5B2EBF), Color(0xFF2A1466)))
+
+/** Avatar in a frame. With a game's [hub]: that game's frame, and a crown while its VIP is on. */
+@Composable
+internal fun FramedAvatar(player: PlayerProfile, size: Int, hub: Hub? = null) {
+    val frame = hub?.frameItem ?: Hub.FRAMES.first()
+    val f = frame.colors.map { Color(it) }
+    val premium = frame.gems
+    Box(Modifier.size(size.r), contentAlignment = Alignment.Center) {
+        // premium frames turn slowly
+        Box(Modifier.matchParentSize().spin(premium).clip(CircleShape).background(Brush.sweepGradient(if (f.size > 1) f + f.first() else listOf(f[0], f[0]))))
+        Box(
+            Modifier.matchParentSize().padding((size * 0.07f).r).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
+            contentAlignment = Alignment.Center,
+        ) { RText(player.avatarItem.emoji, (size * 0.5f), FontWeight.Normal, C.Ink, if (premium) Modifier.bob(3f) else Modifier) }
+        if (hub?.vip == true) RText("👑", (size * 0.3f), FontWeight.Normal, C.Ink, Modifier.align(Alignment.TopCenter).offset(y = (-size * 0.16f).r))
+    }
+}
+
+@Composable
+private fun HubHeader(player: PlayerProfile, profiles: Map<GameId, GameProfile>, name: String) {
+    val all = profiles.values.map { it.data }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.r)).background(hubBrush).padding(20.r)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FramedAvatar(player, 88)
+            Spacer(Modifier.width(16.r))
+            Column(Modifier.weight(1f)) {
+                RText(player.nick.ifBlank { name }.ifBlank { "খেলোয়াড়" }, 25, FontWeight.Bold, Color.White)
+                Spacer(Modifier.height(4.r))
+                RText(if (Online.signedIn) "🟢 ${Online.email}" else "👤 অতিথি · অনলাইনে লগইন লাগবে", 15, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
+                Spacer(Modifier.height(8.r))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.r)) {
+                    GlassPill("🏆 ${bnNum(all.sumOf { it.wins })} জয়")
+                    GlassPill("🎮 ${bnNum(all.sumOf { it.played })} ম্যাচ")
+                }
+            }
+        }
+    }
+}
+
+/** Tabs with an emoji above a short word, so many fit a phone. */
+@Composable
+internal fun HubTabs(tabs: List<Pair<String, String>>, selected: Int, color: Color, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.r)).background(Color.White).padding(5.r),
+        horizontalArrangement = Arrangement.spacedBy(4.r),
+    ) {
+        tabs.forEachIndexed { i, (emoji, label) ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.r))
+                    .background(if (selected == i) color else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 9.r),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                RText(emoji, 22, FontWeight.Normal, C.Ink)
+                RText(label, 14, FontWeight.SemiBold, if (selected == i) Color.White else C.StatLabel)
+            }
+        }
+    }
+}
+
 @Composable
 private fun HubCard(game: GameId, profile: GameProfile, featured: Boolean, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.r)).background(gameBrush(game)).clickable(onClick = onOpen).padding(22.r)) {
+    val d = profile.data
+    val hub = profile.hub
+    val gifts = (if (hub.dailyReady()) 1 else 0) + (if (hub.freeSpin()) 1 else 0) + (if (hub.freeBoxIn() == 0L) 1 else 0)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.r)).background(gameBrush(game)).clickable(onClick = onOpen).padding(20.r)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(84.r).clip(RoundedCornerShape(24.r)).background(Color.White.copy(alpha = 0.22f)),
+                Modifier.size(80.r).clip(RoundedCornerShape(24.r)).background(Color.White.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center,
-            ) { RText(game.emoji, 42, FontWeight.Normal, Color.White) }
-            Spacer(Modifier.width(18.r))
+            ) { RText(game.emoji, 40, FontWeight.Normal, Color.White, Modifier.bob(3f)) }
+            Spacer(Modifier.width(16.r))
             Column(Modifier.weight(1f)) {
-                RText(game.title, 28, FontWeight.Bold, Color.White)
+                RText(game.title, 27, FontWeight.Bold, Color.White)
                 Spacer(Modifier.height(3.r))
-                RText(game.sub, 17, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
+                RText(game.sub, 16, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
             }
-            if (featured) GlassPill("🎉 ×২ কয়েন")
+            if (gifts > 0) GlassPill("🎁 ${bnNum(gifts)}")
         }
-        Spacer(Modifier.height(16.r))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.r)) {
-            GlassPill("⭐ লেভেল ${bnNum(profile.data.level)}")
-            GlassPill("🪙 ${bnNum(profile.data.coins)}")
-            GlassPill("💎 ${bnNum(profile.data.gems)}")
-            if (profile.dailyReady()) GlassPill("🎁")
+        Spacer(Modifier.height(14.r))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.r)) {
+            GlassPill("⭐ ${bnNum(d.level)}")
+            GlassPill("🪙 ${bnNum(d.coins)}")
+            GlassPill("💎 ${bnNum(d.gems)}")
+            if (hub.vip) GlassPill("👑") else if (featured) GlassPill("🪙×২")
         }
     }
 }
@@ -155,11 +232,14 @@ private fun MissionCard(m: Mission, log: EventLog, profile: GameProfile) {
 
 @Composable
 private fun SharedProfileTab(player: PlayerProfile, profiles: Map<GameId, GameProfile>, name: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    AccountPanel(player, HubInk, "এক অ্যাকাউন্টে পুরো অ্যাপ, অনলাইন খেলাও")
     var nick by remember { mutableStateOf(player.nick.ifBlank { name }) }
     val all = profiles.values.map { it.data }
     GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RText(player.avatarItem.emoji, 60, FontWeight.Normal, C.Ink)
+            FramedAvatar(player, 84)
             Spacer(Modifier.width(16.r))
             Column {
                 RText(player.nick.ifBlank { name }.ifBlank { "খেলোয়াড়" }, 25, FontWeight.Bold, C.Ink)
@@ -171,7 +251,10 @@ private fun SharedProfileTab(player: PlayerProfile, profiles: Map<GameId, GamePr
         Spacer(Modifier.height(8.r))
         OutlinedTextField(nick, { nick = it.take(18) }, Modifier.fillMaxWidth(), singleLine = true)
         Spacer(Modifier.height(10.r))
-        SmallButton("সেভ", TGreen, PlayerProfile.cleanNick(nick).let { it.isNotEmpty() && it != player.nick }) { player.rename(nick) }
+        SmallButton("সেভ", TGreen, PlayerProfile.cleanNick(nick).let { it.isNotEmpty() && it != player.nick }) {
+            player.rename(nick)
+            scope.launch { Online.saveProfile(context, player) }
+        }
     }
     GameCard {
         RText("অ্যাভাটার", 21, FontWeight.Bold, C.Ink)
@@ -183,7 +266,10 @@ private fun SharedProfileTab(player: PlayerProfile, profiles: Map<GameId, GamePr
                     Box(
                         Modifier.size(84.r).clip(CircleShape)
                             .background(if (player.avatarItem.id == a.id) TGreen.copy(alpha = 0.2f) else C.CalBg)
-                            .clickable { player.adopt(emptyList(), a.id) },
+                            .clickable {
+                                player.adopt(emptyList(), a.id)
+                                scope.launch { Online.saveProfile(context, player) }
+                            },
                         contentAlignment = Alignment.Center,
                     ) { RText(a.emoji, 40, FontWeight.Normal, C.Ink) }
                 }
@@ -203,6 +289,15 @@ private fun SharedProfileTab(player: PlayerProfile, profiles: Map<GameId, GamePr
         Row(verticalAlignment = Alignment.CenterVertically) {
             RText("🔊 গেমের শব্দ", 20, FontWeight.SemiBold, C.Ink, Modifier.weight(1f))
             SmallButton(if (player.sound) "চালু" else "বন্ধ", if (player.sound) TGreen else C.Hint) { player.switchSound() }
+        }
+    }
+    GameCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                RText("🧊 ২.৫D বোর্ড", 20, FontWeight.SemiBold, C.Ink)
+                RText("বোর্ড একটু হেলানো, গুটি উঁচু দেখায়", 15, FontWeight.Normal, C.StatLabelBn)
+            }
+            SmallButton(if (player.tilt) "চালু" else "বন্ধ", if (player.tilt) TGreen else C.Hint) { player.switchTilt() }
         }
     }
 }
@@ -226,10 +321,7 @@ internal fun ProfileHeader(game: GameId, profile: GameProfile, name: String) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(26.r)).background(gameBrush(game)).padding(22.r),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(92.r).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center,
-            ) { RText(profile.equipped(Slot.Avatar)?.emoji ?: "🙂", 46, FontWeight.Normal, Color.White) }
+            FramedAvatar(profile.player, 92, profile.hub)
             Spacer(Modifier.width(18.r))
             Column(Modifier.weight(1f)) {
                 RText(name.ifBlank { "খেলোয়াড়" }, 26, FontWeight.Bold, Color.White)

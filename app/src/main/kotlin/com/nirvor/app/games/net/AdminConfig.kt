@@ -94,6 +94,8 @@ object AdminConfig {
         private set
     var adsEnabled by mutableStateOf(true)
         private set
+    var adTestMode by mutableStateOf(false)
+        private set
     var adRewardCoins by mutableIntStateOf(100)
         private set
     var posterTitle by mutableStateOf("")
@@ -163,6 +165,7 @@ object AdminConfig {
         freeBoxHours = o.optInt("boxHrs", 6).coerceIn(1, 24)
         spinMultiplier = o.optInt("spinX", 1).coerceIn(1, 3)
         adsEnabled = o.optBoolean("adsOn", true)
+        adTestMode = o.optBoolean("adTest", false)
         adRewardCoins = o.optInt("adCoins", 100).coerceIn(10, 5_000)
         posterTitle = o.optString("posterTitle", "")
         posterUrl = o.optString("posterUrl", "")
@@ -269,6 +272,7 @@ object AdminConfig {
             .put("boxHrs", freeBoxHours)
             .put("spinX", spinMultiplier)
             .put("adsOn", adsEnabled)
+            .put("adTest", adTestMode)
             .put("adCoins", adRewardCoins)
             .put("posterTitle", posterTitle)
             .put("posterUrl", posterUrl)
@@ -500,6 +504,7 @@ object AdminConfig {
         boxHrs: Int = freeBoxHours,
         spinX: Int = spinMultiplier,
         adsOn: Boolean = adsEnabled,
+        adTest: Boolean = adTestMode,
         adCoins: Int = adRewardCoins,
         pTitle: String = posterTitle,
         pUrl: String = posterUrl,
@@ -529,6 +534,7 @@ object AdminConfig {
             freeBoxHours = boxHrs.coerceIn(1, 24)
             spinMultiplier = spinX.coerceIn(1, 3)
             adsEnabled = adsOn
+            adTestMode = adTest
             adRewardCoins = adCoins.coerceIn(10, 5_000)
             posterTitle = pTitle
             posterUrl = pUrl

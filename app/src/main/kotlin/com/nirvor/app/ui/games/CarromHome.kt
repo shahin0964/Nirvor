@@ -274,7 +274,7 @@ internal fun CarromHome(
                     }
 
                     Column(
-                        Modifier.fillMaxWidth(0.62f).align(Alignment.TopCenter),
+                        Modifier.fillMaxWidth(0.58f).align(Alignment.TopCenter),
                         verticalArrangement = Arrangement.spacedBy(7.r),
                     ) {
                         ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { arenaMode = CarromMode.DiscPool }
@@ -297,7 +297,7 @@ internal fun CarromHome(
                             Image(
                                 painter = painterResource(R.drawable.prime_pass_icon),
                                 contentDescription = "প্রাইম পাস",
-                                modifier = Modifier.size(54.r).bob(3f),
+                                modifier = Modifier.size(62.r).bob(3f),
                                 contentScale = ContentScale.Fit,
                             )
                             Spacer(Modifier.height(2.r))
@@ -487,14 +487,14 @@ private fun SideRoundIcon(emoji: String, label: String, badge: Int, onClick: () 
         Box {
             Box(
                 Modifier
-                    .size(52.r)
-                    .glossy3D(26.r, Color(0xFF92400E).copy(alpha = 0.4f), 0.5f)
+                    .size(60.r)
+                    .glossy3D(30.r, Color(0xFF92400E).copy(alpha = 0.4f), 0.5f)
                     .clip(CircleShape)
                     .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFFEF3C7))))
                     .border(1.5.r, Color(0xFFF59E0B), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                RText(emoji, 24, FontWeight.Normal, C.Ink)
+                RText(emoji, 28, FontWeight.Normal, C.Ink)
             }
             if (badge > 0) {
                 Box(
@@ -510,10 +510,10 @@ private fun SideRoundIcon(emoji: String, label: String, badge: Int, onClick: () 
         Box(
             Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 6.r, vertical = 1.r),
+                .background(Color.Black.copy(alpha = 0.55f))
+                .padding(horizontal = 7.r, vertical = 2.r),
         ) {
-            RText(label, 9, FontWeight.Bold, Color.White)
+            RText(label, 11, FontWeight.Bold, Color.White)
         }
     }
 }

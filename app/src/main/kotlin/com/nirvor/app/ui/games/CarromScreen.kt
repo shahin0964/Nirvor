@@ -104,6 +104,7 @@ fun CarromScreen(
     rival: Rival,
     mode: CarromMode = CarromMode.Classic,
     arenaId: String? = null,
+    arenaEntry: Int = 0,
     arenaPrize: Int = 0,
     onResult: ((Boolean) -> Unit)? = null,
     onExit: () -> Unit,
@@ -247,6 +248,7 @@ fun CarromScreen(
             }
         },
         sound = sound,
+        arenaEntry = arenaEntry,
         arenaPrize = arenaPrize,
         onForceEnd = { if (match.result == null) match.result = it },
         onAgain = { round++ },

@@ -84,7 +84,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
         }
         when (game) {
             GameId.SholoGuti -> SholoGutiScreen(profile, shown, r, exit)
-            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, arenaId = carromArena?.id, arenaPrize = carromArena?.prize ?: 0, onExit = exit)
+            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, arenaId = carromArena?.id, arenaEntry = carromArena?.entry ?: 0, arenaPrize = carromArena?.prize ?: 0, onExit = exit)
             GameId.KolomFight -> KolomScreen(profile, shown, r, exit)
             GameId.BaghBondi -> BaghScreen(profile, shown, r, exit)
             GameId.DagTana -> DagScreen(profile, shown, r, exit)

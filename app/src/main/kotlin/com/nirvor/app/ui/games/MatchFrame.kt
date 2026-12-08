@@ -120,6 +120,7 @@ internal fun MatchFrame(
     note: String,
     badge: (Int) -> String,
     sound: GameSound,
+    arenaEntry: Int = 0,
     arenaPrize: Int = 0,
     onForceEnd: (MatchEnd) -> Unit,
     onAgain: () -> Unit,
@@ -132,6 +133,8 @@ internal fun MatchFrame(
     val me = rival.me
     var leaving by remember(round) { mutableStateOf(false) }
     var reward by remember(round) { mutableStateOf<Reward?>(null) }
+    var refundClaimed by remember(round) { mutableStateOf(false) }
+    LaunchedEffect(Unit) { com.nirvor.app.games.net.AdManager.init(context) }
     var showChat by remember { mutableStateOf(false) }
     var myBubble by remember { mutableStateOf("") }
     var oppBubble by remember { mutableStateOf("") }
@@ -405,13 +408,47 @@ internal fun MatchFrame(
                         if (w.levelUps > 0) RText("⭐ লেভেল ${bnNum(profile.data.level)} হয়েছে!", 20, FontWeight.Bold, CoinInk, Modifier.padding(top = 8.r))
                         if (w.xp == 0) RText("ম্যাচ খুব ছোট ছিল, তাই পুরস্কার নেই", 16, FontWeight.Normal, C.Hint, Modifier.padding(top = 8.r))
                     }
+                    val lostWithEntry = counted && end.winner != me && end.winner != 0 && arenaEntry > 0
+                    if (lostWithEntry && !refundClaimed && com.nirvor.app.games.net.AdminConfig.adsEnabled) {
+                        val half = (arenaEntry / 2).coerceAtLeast(10)
+                        Spacer(Modifier.height(14.r))
+                        com.nirvor.app.ui.tools.RoundButton(
+                            "🎬 অ্যাড দেখে ৫০% ফেরত (+🪙${bnNum(half)})",
+                            Color(0xFFD97706),
+                            Modifier.fillMaxWidth(),
+                        ) {
+                            com.nirvor.app.games.net.AdManager.showRewardedAd(
+                                context = context,
+                                rewardCoins = half,
+                                onReward = { got ->
+                                    refundClaimed = true
+                                    profile.gift(0, got, 0)
+                                    android.widget.Toast.makeText(context, "🎉 ৫০% (🪙 +${bnNum(got)}) কয়েন ফেরত পেয়েছেন!", android.widget.Toast.LENGTH_LONG).show()
+                                },
+                                onStatus = { msg ->
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                        }
+                    } else if (refundClaimed) {
+                        Spacer(Modifier.height(10.r))
+                        RText("✅ ৫০% কয়েন ফেরত নেওয়া হয়েছে!", 15, FontWeight.Bold, TGreen)
+                    }
                 }
             },
             confirmButton = {
-                if (session == null) TextButton(onClick = onAgain) { RText("আবার খেলুন", 19, FontWeight.SemiBold, TGreen) }
-                else TextButton(onClick = onExit) { RText("ঠিক আছে", 19, FontWeight.SemiBold, TGreen) }
+                if (session == null) TextButton(onClick = {
+                    com.nirvor.app.games.net.AdManager.maybeShowMatchEndAd(context, skip = refundClaimed) { onAgain() }
+                }) { RText("আবার খেলুন", 19, FontWeight.SemiBold, TGreen) }
+                else TextButton(onClick = {
+                    com.nirvor.app.games.net.AdManager.maybeShowMatchEndAd(context, skip = refundClaimed) { onExit() }
+                }) { RText("ঠিক আছে", 19, FontWeight.SemiBold, TGreen) }
             },
-            dismissButton = { if (session == null) TextButton(onClick = onExit) { RText("বের হন", 19, FontWeight.Medium, C.Hint) } },
+            dismissButton = {
+                if (session == null) TextButton(onClick = {
+                    com.nirvor.app.games.net.AdManager.maybeShowMatchEndAd(context, skip = refundClaimed) { onExit() }
+                }) { RText("বের হন", 19, FontWeight.Medium, C.Hint) }
+            },
         )
     }
 }

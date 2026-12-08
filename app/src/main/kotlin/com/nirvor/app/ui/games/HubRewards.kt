@@ -3,8 +3,13 @@ package com.nirvor.app.ui.games
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -42,12 +48,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import com.nirvor.app.R
 import com.nirvor.app.games.BoxKind
 import com.nirvor.app.games.Economy
 import com.nirvor.app.games.Events
@@ -226,28 +236,57 @@ internal fun LuckyBoxes(profile: GameProfile, onOpen: (List<Prize>) -> Unit) {
             SmallButton("খুলুন", TGreen, wait == 0L) { hub.open(BoxKind.Bronze, free = true)?.let(onOpen) }
         }
         Spacer(Modifier.height(10.r))
+        val pulseAnim = rememberInfiniteTransition(label = "lucky_box_pulse")
+        val pulse by pulseAnim.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.045f,
+            animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "lucky_scale",
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.r)) {
-            BoxKind.entries.forEach { kind ->
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(18.r))
-                        .background(
-                            when (kind) {
-                                BoxKind.Bronze -> Brush.verticalGradient(listOf(Color(0xFFF3D2B0), Color(0xFFCD7F32)))
-                                BoxKind.Silver -> Brush.verticalGradient(listOf(Color(0xFFF1F5F9), Color(0xFF94A3B8)))
-                                BoxKind.Gold -> Brush.verticalGradient(listOf(Color(0xFFFFF3B0), Color(0xFFE5A900)))
-                            }
-                        )
-                        .then(if (kind.gems) Modifier.shine(0.45f).glowBorder(if (kind == BoxKind.Gold) GoldGlow else Rainbow, 18.r) else Modifier)
-                        .padding(vertical = 12.r, horizontal = 6.r),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            BoxKind.entries.forEachIndexed { idx, kind ->
+                val imgRes = when (kind) {
+                    BoxKind.Bronze -> R.drawable.lucky_box_bronze
+                    BoxKind.Silver -> R.drawable.lucky_box_silver
+                    BoxKind.Gold -> R.drawable.lucky_box_gold
+                }
+                val boxScale = if (idx == 1) 2.045f - pulse else pulse
+                val can = if (kind.gems) hub.gems >= kind.price else hub.coins >= kind.price
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(178.r)
+                        .clip(RoundedCornerShape(18.r))
+                        .shine(if (kind == BoxKind.Gold) 0.55f else 0.35f)
+                        .then(if (kind.gems) Modifier.glowBorder(if (kind == BoxKind.Gold) GoldGlow else Rainbow, 18.r) else Modifier)
+                        .clickable {
+                            hub.open(kind, free = false)?.let(onOpen) ?: Toast.makeText(context, "যথেষ্ট নেই", Toast.LENGTH_SHORT).show()
+                        },
                 ) {
-                    RText(kind.emoji, 36, FontWeight.Normal, C.Ink, Modifier.bob(if (kind == BoxKind.Gold) 8f else 5f))
-                    RText(kind.title, 14, FontWeight.Bold, C.Ink)
-                    RText("${bnNum(kind.rolls)}টা পুরস্কার", 12, FontWeight.Medium, C.StatLabel)
-                    Spacer(Modifier.height(8.r))
-                    val can = if (kind.gems) hub.gems >= kind.price else hub.coins >= kind.price
-                    SmallButton((if (kind.gems) "💎" else "🪙") + bnNum(kind.price), if (kind.gems) GemInk else CoinInk, can) {
-                        hub.open(kind, free = false)?.let(onOpen) ?: Toast.makeText(context, "যথেষ্ট নেই", Toast.LENGTH_SHORT).show()
+                    Image(
+                        painter = painterResource(imgRes),
+                        contentDescription = kind.title,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .bob(if (kind == BoxKind.Gold) 4f else 2.5f)
+                            .graphicsLayer(scaleX = boxScale, scaleY = boxScale),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
+                            .padding(top = 18.r, bottom = 8.r, start = 6.r, end = 6.r),
+                    ) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            RText(kind.title, 13, FontWeight.Bold, Color.White)
+                            RText("${bnNum(kind.rolls)}টা পুরস্কার", 11, FontWeight.Medium, Color.White.copy(alpha = 0.88f))
+                            Spacer(Modifier.height(5.r))
+                            SmallButton((if (kind.gems) "💎" else "🪙") + bnNum(kind.price), if (kind.gems) GemInk else CoinInk, can) {
+                                hub.open(kind, free = false)?.let(onOpen) ?: Toast.makeText(context, "যথেষ্ট নেই", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }
             }

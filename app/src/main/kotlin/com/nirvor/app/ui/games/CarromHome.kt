@@ -3,6 +3,7 @@ package com.nirvor.app.ui.games
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,7 +40,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.nirvor.app.games.BotLevel
@@ -297,6 +302,15 @@ private fun QuickTile(emoji: String, title: String, sub: String, badge: Int, mod
     }
 }
 
+private fun modeBannerRes(mode: CarromMode): Int = when (mode) {
+    CarromMode.DiscPool -> R.drawable.mode_banner_discpool
+    CarromMode.Classic -> R.drawable.mode_banner_classic
+    CarromMode.Freestyle -> R.drawable.mode_banner_freestyle
+    CarromMode.Champions -> R.drawable.mode_banner_champions
+    CarromMode.Challenge -> R.drawable.mode_banner_challenge
+    CarromMode.Offline -> R.drawable.mode_banner_offline
+}
+
 @Composable
 private fun ModeRow(
     mode: CarromMode,
@@ -307,23 +321,25 @@ private fun ModeRow(
     badge: String? = null,
     onClick: () -> Unit,
 ) {
-    Row(
+    Box(
         Modifier
             .fillMaxWidth()
-            .glossy3D(20.r, b.copy(alpha = 0.55f), 0.30f)
-            .clip(RoundedCornerShape(20.r))
-            .background(Brush.verticalGradient(listOf(a, b)))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.r, vertical = 16.r),
-        verticalAlignment = Alignment.CenterVertically,
+            .aspectRatio(845f / 210f)
+            .clip(RoundedCornerShape(22.r))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Column(Modifier.weight(1f)) {
-            RText(mode.title, 22, FontWeight.Bold, Color.White)
-            Spacer(Modifier.height(3.r))
-            RText(mode.sub, 15, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 2)
+        Image(
+            painter = painterResource(modeBannerRes(mode)),
+            contentDescription = mode.title,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds,
+        )
+        Column(Modifier.fillMaxWidth(0.62f).padding(start = 18.r, end = 6.r)) {
+            RText(mode.title, 21, FontWeight.Bold, Color.White)
+            Spacer(Modifier.height(2.r))
+            RText(mode.sub, 13, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 2)
         }
-        Spacer(Modifier.width(12.r))
-        MiniCarromIcon(mode, Modifier.size(64.r))
     }
 }
 

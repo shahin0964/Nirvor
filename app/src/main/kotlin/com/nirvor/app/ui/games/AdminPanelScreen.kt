@@ -256,7 +256,7 @@ private fun AdminField(
         onValueChange = onValueChange,
         modifier = modifier,
         singleLine = singleLine,
-        textStyle = LocalTextStyle.current.copy(color = Color.White, fontSize = com.nirvor.app.ui.rs(14)),
+        textStyle = LocalTextStyle.current.copy(color = Color.White),
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         label = { RText(label, 12, FontWeight.Medium, AdmMuted) },
         colors = OutlinedTextFieldDefaults.colors(

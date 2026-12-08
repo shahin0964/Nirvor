@@ -66,7 +66,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
     var carromArena by remember(game) { mutableStateOf<com.nirvor.app.games.carrom.CarromArena?>(null) }
     var tab by rememberSaveable(game) { mutableIntStateOf(0) }
     val shown = profile.player.nick.ifBlank { name }.ifBlank { "আপনি" }
-    LaunchedEffect(game) { com.nirvor.app.games.net.AdminConfig.sync(context) }
+    androidx.compose.runtime.LaunchedEffect(game) { com.nirvor.app.games.net.AdminConfig.sync(context) }
 
     if (com.nirvor.app.games.net.AdminConfig.maintenanceMode || game.name in com.nirvor.app.games.net.AdminConfig.disabledGames) {
         ToolScaffold(game.title, "মেইনটেন্যান্স", onBack) {

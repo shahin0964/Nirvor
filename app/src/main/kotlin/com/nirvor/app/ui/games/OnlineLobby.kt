@@ -94,7 +94,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
     }
     BackHandler { if (job != null) stop() else onBack() }
 
-    LaunchedEffect(Unit) { com.nirvor.app.games.net.AdminConfig.sync(context) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.nirvor.app.games.net.AdminConfig.sync(context) }
 
     ToolScaffold("অনলাইন", profile.game.title, { if (job != null) stop() else onBack() }) {
         when {

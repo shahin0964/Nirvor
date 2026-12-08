@@ -80,7 +80,7 @@ private fun aimOf(pull: Offset?, forceStat: Int = 5): Triple<Double, Double, Dou
     val len = hypot(p.x, p.y)
     if (len < 14f) return null
     val power = (len / FULL_PULL).coerceAtMost(1f).toDouble()
-    val maxSpd = Carrom.MAX_SPEED * (0.76 + forceStat.coerceIn(1, 10) * 0.024)
+    val maxSpd = Carrom.MAX_SPEED * (0.52 + forceStat.coerceIn(1, 10) * 0.048)
     return Triple(-p.x / len.toDouble(), -p.y / len.toDouble(), 160 + power * (maxSpd - 160))
 }
 
@@ -108,6 +108,7 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, onExit: () ->
         }
         m.frame = 0f
         m.run = run
+        sound.play(GameSound.S.Slide, 0.6f)
         var next = 0
         val start = withFrameNanos { it }
         val last = run.frames.size - 1
@@ -437,7 +438,7 @@ private fun DrawScope.guide(g: CarromGeo, match: CarromMatch, aim: Triple<Double
         val nx = t.x[hit] - (x + dx * best)
         val ny = t.y[hit] - (y + dy * best)
         val n = hypot(nx, ny)
-        val len = (if (match.longAim) 330.0 else 65.0) * (0.75 + aimStat.coerceIn(1, 10) * 0.12)
+        val len = (if (match.longAim) 330.0 else 55.0) * (0.45 + aimStat.coerceIn(1, 10) * 0.14)
         drawLine(Color.White, g.at(t.x[hit], t.y[hit]), g.at(t.x[hit] + nx / n * len, t.y[hit] + ny / n * len), 3.5f * g.k)
     }
     // how hard: a bow behind the striker

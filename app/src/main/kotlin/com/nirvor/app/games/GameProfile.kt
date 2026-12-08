@@ -13,7 +13,7 @@ enum class StatKind(val title: String, val emoji: String) {
     Time("সময় (Time)", "⏱️"),
 }
 
-data class ItemStats(val aim: Int = 2, val force: Int = 2, val time: Int = 2) {
+data class ItemStats(val aim: Int = 1, val force: Int = 1, val time: Int = 1) {
     fun value(kind: StatKind) = when (kind) {
         StatKind.Aim -> aim
         StatKind.Force -> force
@@ -125,12 +125,12 @@ class GameProfile private constructor(context: Context, val game: GameId) {
 
     fun statsOf(item: StoreItem): ItemStats {
         data.itemStats[item.id]?.let { return it }
-        if (Stores.default(game, item.slot)?.id == item.id) return ItemStats(2, 2, 2)
-        return ItemStats(2, 2, 2)
+        if (Stores.default(game, item.slot)?.id == item.id) return ItemStats(1, 1, 1)
+        return ItemStats(1, 1, 1)
     }
 
     fun equippedStats(slot: Slot): ItemStats {
-        val item = equipped(slot) ?: return ItemStats(2, 2, 2)
+        val item = equipped(slot) ?: return ItemStats(1, 1, 1)
         return statsOf(item)
     }
 

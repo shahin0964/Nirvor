@@ -110,8 +110,8 @@ internal fun MatchFrame(
     var reward by remember(round) { mutableStateOf<Reward?>(null) }
     val turnSeconds = remember(profile.game, profile.data.itemStats, profile.data.equipped) {
         when (profile.game) {
-            GameId.Carrom -> 60 + profile.equippedStats(Slot.Striker).time * 6
-            GameId.KolomFight -> 60 + profile.equippedStats(Slot.Pen).time * 6
+            GameId.Carrom -> 25 + profile.equippedStats(Slot.Striker).time * 5
+            GameId.KolomFight -> 25 + profile.equippedStats(Slot.Pen).time * 5
             else -> TURN_SECONDS
         }
     }

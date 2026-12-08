@@ -126,7 +126,7 @@ fun KolomScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> 
         val len = hypot(p.x, p.y)
         if (len < 14f) return
         val penForce = profile.equippedStats(Slot.Pen).force.coerceIn(1, 10)
-        val maxSpd = Kolom.MAX_SPEED * (0.76 + penForce * 0.024)
+        val maxSpd = Kolom.MAX_SPEED * (0.52 + penForce * 0.048)
         val f = Flick.of(match.hold.toDouble(), -p.x.toDouble(), -p.y.toDouble(), 120 + (len / PULL).coerceAtMost(1f) * (maxSpd - 120))
         val m = match
         m.busy = true
@@ -247,7 +247,7 @@ private fun KolomTable(profile: GameProfile, match: KolomMatch, me: Int, myTurn:
                     val power = (len / PULL).coerceAtMost(1f)
                     val color = lerp(Color(0xFF22C55E), Color(0xFFEF4444), power)
                     val penAim = profile.equippedStats(Slot.Pen).aim.coerceIn(1, 10)
-                    val far = (if (match.longAim) 620f else 170f) * (0.75f + penAim * 0.1f) * (0.35f + 0.65f * power)
+                    val far = (if (match.longAim) 620f else 150f) * (0.45f + penAim * 0.14f) * (0.35f + 0.65f * power)
                     val d = pull / len
                     drawLine(color, g.at(hx, hy), g.at(hx - d.x * far, hy - d.y * far), 5 * g.k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16 * g.k, 9 * g.k)))
                     drawLine(color.copy(alpha = 0.8f), g.at(hx, hy), g.at(hx + d.x * 100 * power, hy + d.y * 100 * power), 9 * g.k, StrokeCap.Round)

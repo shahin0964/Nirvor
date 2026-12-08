@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How long a quick match looks for a person before a bot takes the seat. */
-private const val QUICK_WAIT = 20_000L
+private const val QUICK_WAIT = 5_000L
 
 /**
  * Finding an opponent: quick match, own room with a code, or a friend's code. Online play needs a
@@ -121,7 +121,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
             else -> {
                 if (error.isNotEmpty()) GameCard { RText("⚠️ $error", 18, FontWeight.SemiBold, C.Danger, maxLines = 3) }
                 RoundButton("⚡ দ্রুত ম্যাচ", TGreen, Modifier.fillMaxWidth()) {
-                    start("খেলোয়াড় খোঁজা হচ্ছে…\nকাউকে না পেলে ২০ সেকেন্ডে বট খেলবে") { m ->
+                    start("খেলোয়াড় খোঁজা হচ্ছে…") { m ->
                         withTimeoutOrNull(QUICK_WAIT) { m.quick() } ?: null.also { toBot = true }
                     }
                 }

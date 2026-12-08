@@ -81,7 +81,10 @@ private fun price(item: StoreItem) = (if (item.gems) "💎 " else "🪙 ") + bnN
 internal fun GameStore(profile: GameProfile) {
     val context = LocalContext.current
     val game = profile.game
-    val items = remember(game) { Stores.of(game) }
+    val items = remember(game, com.nirvor.app.games.net.AdminConfig.customStoreItems) {
+        if (game == GameId.Carrom) Stores.of(game) + com.nirvor.app.games.net.AdminConfig.customStoreItems.map { it.toStoreItem() }
+        else Stores.of(game)
+    }
     val slots = remember(game) { Slot.entries.filter { s -> items.any { it.slot == s } } }
     val scope = rememberCoroutineScope()
     var cat by rememberSaveable(game) { mutableStateOf(slots.first().name) }
@@ -358,6 +361,11 @@ private fun SkinCard(item: StoreItem, profile: GameProfile, modifier: Modifier, 
 /** The moving demo of a store thing. */
 @Composable
 internal fun SkinPreview(item: StoreItem, game: GameId, modifier: Modifier) {
+    val customUrl = if (item.style == "custom") com.nirvor.app.games.net.AdminConfig.customItemById(item.id)?.imageUrl.orEmpty() else ""
+    if (customUrl.isNotEmpty()) {
+        AdminImagePreview(customUrl, modifier.bob(4f), androidx.compose.ui.layout.ContentScale.Fit)
+        return
+    }
     val time by rememberInfiniteTransition(label = "demo").animateFloat(
         0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "demo",
     )

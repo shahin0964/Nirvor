@@ -173,6 +173,7 @@ fun CarromScreen(
                 if (rival !is Rival.Local) {
                     val won = end.winner == me
                     events.recordMatch(won, hadFoul, m.state.cover == me, mode, primePass, arenaId)
+                    com.nirvor.app.games.net.AdminConfig.recordFlashMatch(context)
                     primePass.addSeasonPoints(if (won) 35 else 15)
                 }
             }

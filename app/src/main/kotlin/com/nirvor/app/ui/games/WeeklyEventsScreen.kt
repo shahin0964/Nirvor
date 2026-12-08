@@ -55,6 +55,26 @@ internal fun WeeklyEventsView(profile: GameProfile) {
         RText("প্রতি সপ্তাহে অটোমেটিক ৫টি নতুন ক্যারাম চ্যালেঞ্জ আসে! ম্যাচ খেললেই প্রোগ্রেস বাড়বে।", 14, FontWeight.Normal, Color.White.copy(alpha = 0.9f), maxLines = 2)
     }
 
+    com.nirvor.app.games.net.AdminConfig.customFlashEvents.filter { it.active }.forEach { fe ->
+        val prog = com.nirvor.app.games.net.AdminConfig.flashProgress(context, fe.id).coerceAtMost(fe.target)
+        val claimed = com.nirvor.app.games.net.AdminConfig.flashClaimed(context, fe.id)
+        val done = prog >= fe.target
+        GameCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    RText("⚡ ${fe.title}", 18, FontWeight.Bold, Color(0xFF7C3AED))
+                    RText(fe.desc, 13, FontWeight.Normal, C.StatLabelBn)
+                    RText("🪙 ${bnNum(fe.coins)} · 💎 ${bnNum(fe.gems)}", 13, FontWeight.SemiBold, CoinInk)
+                }
+                SmallButton(if (claimed) "✔" else if (done) "নিন" else "${bnNum(prog)}/${bnNum(fe.target)}", TGreen, done && !claimed) {
+                    if (com.nirvor.app.games.net.AdminConfig.claimFlashEvent(context, fe, profile)) {
+                        Toast.makeText(context, "🎉 🪙 +${bnNum(fe.coins)} · 💎 +${bnNum(fe.gems)}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
     active.forEach { ch ->
         val prog = events.progressOf(ch)
         val done = events.isDone(ch)

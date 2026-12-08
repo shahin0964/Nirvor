@@ -1,6 +1,8 @@
 package com.nirvor.app.games.net
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -8,6 +10,9 @@ import androidx.compose.runtime.setValue
 import com.nirvor.app.BuildConfig
 import com.nirvor.app.games.GameId
 import com.nirvor.app.games.GameProfile
+import com.nirvor.app.games.ItemStats
+import com.nirvor.app.games.Rarity
+import com.nirvor.app.games.Slot
 import com.nirvor.app.games.StoreItem
 import com.nirvor.app.games.carrom.CarromArena
 import com.nirvor.app.games.carrom.PrimePass
@@ -16,8 +21,47 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
+
+data class CustomStoreItem(
+    val id: String,
+    val slot: Slot,
+    val name: String,
+    val imageUrl: String,
+    val price: Int,
+    val gems: Boolean,
+    val aim: Int,
+    val force: Int,
+    val time: Int,
+    val rarity: Rarity,
+) {
+    fun toStoreItem(): StoreItem = StoreItem(
+        id = id,
+        slot = slot,
+        name = name,
+        emoji = "✨",
+        price = price,
+        gems = gems,
+        level = 1,
+        note = "লাইভ অ্যাডমিন আইটেম",
+        colors = listOf(0xFFF59E0B, 0xFF7C3AED, 0xFFFDE047),
+        style = "custom",
+        rarity = rarity,
+    )
+}
+
+data class CustomFlashEvent(
+    val id: String,
+    val title: String,
+    val desc: String,
+    val target: Int,
+    val coins: Int,
+    val gems: Int,
+    val active: Boolean = true,
+)
 
 /**
  * Live Firebase-backed Admin Config & Moderation controller.
@@ -26,6 +70,7 @@ import java.net.URL
 object AdminConfig {
     const val ADMIN_EMAIL = "md.shahin0962@gmail.com"
     private const val PREF = "nirvor_admin_cfg"
+    private val imgMem = ConcurrentHashMap<String, Bitmap>()
 
     val isAdmin: Boolean
         get() = Online.signedIn && Online.email.equals(ADMIN_EMAIL, ignoreCase = true)
@@ -43,6 +88,12 @@ object AdminConfig {
     var xpMultiplier by mutableIntStateOf(1)
         private set
     var freeBoxHours by mutableIntStateOf(6)
+        private set
+    var spinMultiplier by mutableIntStateOf(1)
+        private set
+    var posterTitle by mutableStateOf("")
+        private set
+    var posterUrl by mutableStateOf("")
         private set
     var globalGiftId by mutableStateOf("")
         private set
@@ -66,9 +117,19 @@ object AdminConfig {
         private set
     var disabledStoreItems by mutableStateOf<Set<String>>(emptySet())
         private set
+    var customStoreItems by mutableStateOf<List<CustomStoreItem>>(emptyList())
+        private set
+    var customFlashEvents by mutableStateOf<List<CustomFlashEvent>>(emptyList())
+        private set
     var isBanned by mutableStateOf(false)
         private set
     var claimedGiftId by mutableStateOf("")
+        private set
+    var directGiftCoins by mutableIntStateOf(0)
+        private set
+    var directGiftGems by mutableIntStateOf(0)
+        private set
+    var directGiftId by mutableStateOf("")
         private set
 
     private var loaded = false
@@ -93,6 +154,9 @@ object AdminConfig {
         coinMultiplier = o.optInt("coinX", 1).coerceIn(1, 5)
         xpMultiplier = o.optInt("xpX", 1).coerceIn(1, 5)
         freeBoxHours = o.optInt("boxHrs", 6).coerceIn(1, 24)
+        spinMultiplier = o.optInt("spinX", 1).coerceIn(1, 3)
+        posterTitle = o.optString("posterTitle", "")
+        posterUrl = o.optString("posterUrl", "")
         globalGiftId = o.optString("giftId", "")
         globalGiftTitle = o.optString("giftTitle", "")
         globalGiftCoins = o.optInt("giftCoins", 0).coerceAtLeast(0)
@@ -133,6 +197,49 @@ object AdminConfig {
             for (i in 0 until arr.length()) disS.add(arr.optString(i))
         }
         disabledStoreItems = disS
+
+        val cItems = mutableListOf<CustomStoreItem>()
+        o.optJSONArray("customItems")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val ci = arr.optJSONObject(i) ?: continue
+                val slot = runCatching { Slot.valueOf(ci.optString("slot", "Striker")) }.getOrDefault(Slot.Striker)
+                val rar = runCatching { Rarity.valueOf(ci.optString("rarity", "Epic")) }.getOrDefault(Rarity.Epic)
+                cItems.add(
+                    CustomStoreItem(
+                        id = ci.optString("id"),
+                        slot = slot,
+                        name = ci.optString("name"),
+                        imageUrl = ci.optString("url"),
+                        price = ci.optInt("price", 500),
+                        gems = ci.optBoolean("gems", false),
+                        aim = ci.optInt("aim", 6).coerceIn(1, 10),
+                        force = ci.optInt("force", 6).coerceIn(1, 10),
+                        time = ci.optInt("time", 5).coerceIn(1, 10),
+                        rarity = rar,
+                    )
+                )
+            }
+        }
+        customStoreItems = cItems
+
+        val cEvs = mutableListOf<CustomFlashEvent>()
+        o.optJSONArray("flashEvents")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val ev = arr.optJSONObject(i) ?: continue
+                cEvs.add(
+                    CustomFlashEvent(
+                        id = ev.optString("id"),
+                        title = ev.optString("title"),
+                        desc = ev.optString("desc"),
+                        target = ev.optInt("target", 3).coerceAtLeast(1),
+                        coins = ev.optInt("coins", 300).coerceAtLeast(0),
+                        gems = ev.optInt("gems", 5).coerceAtLeast(0),
+                        active = ev.optBoolean("active", true),
+                    )
+                )
+            }
+        }
+        customFlashEvents = cEvs
     }
 
     private fun toJson(): JSONObject {
@@ -144,6 +251,9 @@ object AdminConfig {
             .put("coinX", coinMultiplier)
             .put("xpX", xpMultiplier)
             .put("boxHrs", freeBoxHours)
+            .put("spinX", spinMultiplier)
+            .put("posterTitle", posterTitle)
+            .put("posterUrl", posterUrl)
             .put("giftId", globalGiftId)
             .put("giftTitle", globalGiftTitle)
             .put("giftCoins", globalGiftCoins)
@@ -161,7 +271,68 @@ object AdminConfig {
         storePriceOverrides.forEach { (id, price) -> so.put(id, price) }
         o.put("storePrices", so)
         o.put("offStore", JSONArray(disabledStoreItems.toList()))
+        val ciArr = JSONArray()
+        customStoreItems.forEach { ci ->
+            ciArr.put(
+                JSONObject()
+                    .put("id", ci.id)
+                    .put("slot", ci.slot.name)
+                    .put("name", ci.name)
+                    .put("url", ci.imageUrl)
+                    .put("price", ci.price)
+                    .put("gems", ci.gems)
+                    .put("aim", ci.aim)
+                    .put("force", ci.force)
+                    .put("time", ci.time)
+                    .put("rarity", ci.rarity.name)
+            )
+        }
+        o.put("customItems", ciArr)
+        val evArr = JSONArray()
+        customFlashEvents.forEach { ev ->
+            evArr.put(
+                JSONObject()
+                    .put("id", ev.id)
+                    .put("title", ev.title)
+                    .put("desc", ev.desc)
+                    .put("target", ev.target)
+                    .put("coins", ev.coins)
+                    .put("gems", ev.gems)
+                    .put("active", ev.active)
+            )
+        }
+        o.put("flashEvents", evArr)
         return o
+    }
+
+    suspend fun loadBitmap(context: Context, url: String): Bitmap? = withContext(Dispatchers.IO) {
+        if (url.isBlank()) return@withContext null
+        imgMem[url]?.let { return@withContext it }
+        val dir = File(context.cacheDir, "admin_imgs").apply { mkdirs() }
+        val file = File(dir, url.hashCode().toString() + ".img")
+        if (file.exists()) {
+            BitmapFactory.decodeFile(file.absolutePath)?.let {
+                imgMem[url] = it
+                return@withContext it
+            }
+        }
+        try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 10_000
+            }
+            val bytes = try {
+                if (conn.responseCode in 200..299) conn.inputStream.readBytes() else null
+            } finally {
+                conn.disconnect()
+            }
+            if (bytes != null && bytes.isNotEmpty()) {
+                file.writeBytes(bytes)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { imgMem[url] = it }
+            } else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun sync(context: Context) = withContext(Dispatchers.IO) {
@@ -199,6 +370,16 @@ object AdminConfig {
                         val t = if (grantPass == "plus") PrimeTier.PremiumPlus else PrimeTier.Premium
                         withContext(Dispatchers.Main) { PrimePass.of(context).grantPass(t, "অ্যাডমিন গিফট") }
                     }
+                    val dgId = grant?.optString("giftId", "").orEmpty()
+                    val dgCoins = grant?.optInt("coins", 0) ?: 0
+                    val dgGems = grant?.optInt("gems", 0) ?: 0
+                    if (dgId.isNotEmpty() && dgId != sp(context).getString("claimed_direct", "")) {
+                        withContext(Dispatchers.Main) {
+                            directGiftId = dgId
+                            directGiftCoins = dgCoins
+                            directGiftGems = dgGems
+                        }
+                    }
                 }
             } catch (_: Exception) {
             }
@@ -208,6 +389,9 @@ object AdminConfig {
     fun hasPendingGlobalGift(): Boolean =
         globalGiftId.isNotEmpty() && globalGiftId != claimedGiftId && (globalGiftCoins > 0 || globalGiftGems > 0)
 
+    fun hasPendingDirectGift(): Boolean =
+        directGiftId.isNotEmpty() && (directGiftCoins > 0 || directGiftGems > 0)
+
     fun claimGlobalGift(context: Context, profile: GameProfile): Boolean {
         if (!hasPendingGlobalGift()) return false
         claimedGiftId = globalGiftId
@@ -215,6 +399,20 @@ object AdminConfig {
         profile.gift(0, globalGiftCoins, globalGiftGems)
         return true
     }
+
+    fun claimDirectGift(context: Context, profile: GameProfile): Boolean {
+        if (!hasPendingDirectGift()) return false
+        sp(context).edit().putString("claimed_direct", directGiftId).apply()
+        profile.gift(0, directGiftCoins, directGiftGems)
+        directGiftId = ""
+        directGiftCoins = 0
+        directGiftGems = 0
+        return true
+    }
+
+    fun customItemById(id: String): CustomStoreItem? = customStoreItems.firstOrNull { it.id == id }
+
+    fun customStatsFor(id: String): ItemStats? = customItemById(id)?.let { ItemStats(it.aim, it.force, it.time) }
 
     fun effectivePrice(item: StoreItem): Int {
         val base = storePriceOverrides[item.id] ?: item.price
@@ -230,6 +428,30 @@ object AdminConfig {
         return a.copy(entry = ov.first.coerceAtLeast(0), prize = ov.second.coerceAtLeast(10))
     }
 
+    // ── Flash Event local progress ─────────────────────────────────────────────
+
+    fun recordFlashMatch(context: Context) {
+        val p = sp(context)
+        val ed = p.edit()
+        customFlashEvents.filter { it.active }.forEach { ev ->
+            val k = "fe_prog_${ev.id}"
+            val cur = p.getInt(k, 0)
+            if (cur < ev.target) ed.putInt(k, cur + 1)
+        }
+        ed.apply()
+    }
+
+    fun flashProgress(context: Context, id: String): Int = sp(context).getInt("fe_prog_$id", 0)
+
+    fun flashClaimed(context: Context, id: String): Boolean = sp(context).getBoolean("fe_claim_$id", false)
+
+    fun claimFlashEvent(context: Context, ev: CustomFlashEvent, profile: GameProfile): Boolean {
+        if (flashClaimed(context, ev.id) || flashProgress(context, ev.id) < ev.target) return false
+        sp(context).edit().putBoolean("fe_claim_${ev.id}", true).apply()
+        profile.gift(30, ev.coins, ev.gems)
+        return true
+    }
+
     // ── Admin-only writes ──────────────────────────────────────────────────────
 
     suspend fun pushConfig(
@@ -241,6 +463,9 @@ object AdminConfig {
         coinX: Int = coinMultiplier,
         xpX: Int = xpMultiplier,
         boxHrs: Int = freeBoxHours,
+        spinX: Int = spinMultiplier,
+        pTitle: String = posterTitle,
+        pUrl: String = posterUrl,
         giftId: String = globalGiftId,
         giftTitle: String = globalGiftTitle,
         giftCoins: Int = globalGiftCoins,
@@ -252,6 +477,8 @@ object AdminConfig {
         offArenas: Set<String> = disabledArenas,
         storePrices: Map<String, Int> = storePriceOverrides,
         offStore: Set<String> = disabledStoreItems,
+        cItems: List<CustomStoreItem> = customStoreItems,
+        fEvents: List<CustomFlashEvent> = customFlashEvents,
     ) = withContext(Dispatchers.IO) {
         if (!isAdmin) throw DeniedException()
         withContext(Dispatchers.Main) {
@@ -262,6 +489,9 @@ object AdminConfig {
             coinMultiplier = coinX.coerceIn(1, 5)
             xpMultiplier = xpX.coerceIn(1, 5)
             freeBoxHours = boxHrs.coerceIn(1, 24)
+            spinMultiplier = spinX.coerceIn(1, 3)
+            posterTitle = pTitle
+            posterUrl = pUrl
             globalGiftId = giftId
             globalGiftTitle = giftTitle
             globalGiftCoins = giftCoins.coerceAtLeast(0)
@@ -273,6 +503,8 @@ object AdminConfig {
             disabledArenas = offArenas
             storePriceOverrides = storePrices
             disabledStoreItems = offStore
+            customStoreItems = cItems
+            customFlashEvents = fEvents
         }
         val json = toJson().toString()
         Online.ensureUid(context)
@@ -329,7 +561,19 @@ object AdminConfig {
     suspend fun grantPrimePassToUser(context: Context, targetUid: String, tier: String) = withContext(Dispatchers.IO) {
         if (!isAdmin) throw DeniedException()
         Online.ensureUid(context)
-        Online.db(context).put("grants/$targetUid", JSONObject().put("pass", tier).toString())
+        val prev = runCatching { Online.db(context).get("grants/$targetUid") as? JSONObject }.getOrNull() ?: JSONObject()
+        prev.put("pass", tier)
+        Online.db(context).put("grants/$targetUid", prev.toString())
+    }
+
+    suspend fun sendDirectGiftToUser(context: Context, targetUid: String, coins: Int, gems: Int) = withContext(Dispatchers.IO) {
+        if (!isAdmin) throw DeniedException()
+        Online.ensureUid(context)
+        val prev = runCatching { Online.db(context).get("grants/$targetUid") as? JSONObject }.getOrNull() ?: JSONObject()
+        prev.put("giftId", "dg_${System.currentTimeMillis()}")
+            .put("coins", coins.coerceAtLeast(0))
+            .put("gems", gems.coerceAtLeast(0))
+        Online.db(context).put("grants/$targetUid", prev.toString())
     }
 
     suspend fun deleteRedeemCode(context: Context, code: String) = withContext(Dispatchers.IO) {

@@ -155,7 +155,7 @@ internal fun CarromHome(
         Stores.of(game).count { it.boxOnly && !profile.owns(it) && profile.shardCount(it.id) >= it.shardsNeed }
     }
 
-    val adminGiftCount = if (com.nirvor.app.games.net.AdminConfig.hasPendingGlobalGift()) 1 else 0
+    val adminGiftCount = (if (com.nirvor.app.games.net.AdminConfig.hasPendingGlobalGift()) 1 else 0) + (if (com.nirvor.app.games.net.AdminConfig.hasPendingDirectGift()) 1 else 0)
     val adminNoticeCount = if (com.nirvor.app.games.net.AdminConfig.noticeBanner.isNotBlank()) 1 else 0
     val inboxCount = gifts + passReady + mythicsReady + adminGiftCount + adminNoticeCount
 
@@ -620,6 +620,20 @@ private fun CarromInboxDialog(profile: GameProfile, gifts: Int, passReady: Int, 
             Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
                 if (com.nirvor.app.games.net.AdminConfig.noticeBanner.isNotBlank()) {
                     RText("📢 ${com.nirvor.app.games.net.AdminConfig.noticeBanner}", 16, FontWeight.SemiBold, Color(0xFF3B1D7A), maxLines = 4)
+                }
+                if (com.nirvor.app.games.net.AdminConfig.hasPendingDirectGift()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.r)).background(Color(0xFFDCFCE7)).padding(10.r),
+                        verticalArrangement = Arrangement.spacedBy(6.r),
+                    ) {
+                        RText("🎁 অ্যাডমিন স্পেশাল গিফট!", 16, FontWeight.Bold, Color(0xFF166534))
+                        RText("🪙 +${bnNum(com.nirvor.app.games.net.AdminConfig.directGiftCoins)} · 💎 +${bnNum(com.nirvor.app.games.net.AdminConfig.directGiftGems)}", 14, FontWeight.SemiBold, Color(0xFF15803D))
+                        RoundButton("🎁 গিফট নিন", TGreen, Modifier.fillMaxWidth()) {
+                            if (com.nirvor.app.games.net.AdminConfig.claimDirectGift(context, profile)) {
+                                Toast.makeText(context, "🎉 গিফট যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
                 }
                 if (com.nirvor.app.games.net.AdminConfig.hasPendingGlobalGift()) {
                     Column(

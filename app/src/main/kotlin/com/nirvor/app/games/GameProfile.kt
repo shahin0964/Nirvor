@@ -204,7 +204,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
                 n
             }
             else -> {
-                val stats = if (item.hasStats && item.id !in n.itemStats) n.itemStats + (item.id to ItemStats.roll(item.rarity)) else n.itemStats
+                val stats = if (item.hasStats && item.id !in n.itemStats) n.itemStats + (item.id to (com.nirvor.app.games.net.AdminConfig.customStatsFor(item.id) ?: ItemStats.roll(item.rarity))) else n.itemStats
                 n.copy(owned = n.owned + item.id, equipped = n.equipped + (item.slot to item.id), itemStats = stats)
             }
         }

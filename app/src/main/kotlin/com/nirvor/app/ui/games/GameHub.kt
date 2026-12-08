@@ -86,7 +86,7 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
         return
     }
 
-    val hubInboxCount = (if (AdminConfig.hasPendingGlobalGift()) 1 else 0) + (if (AdminConfig.noticeBanner.isNotBlank()) 1 else 0)
+    val hubInboxCount = (if (AdminConfig.hasPendingGlobalGift()) 1 else 0) + (if (AdminConfig.hasPendingDirectGift()) 1 else 0) + (if (AdminConfig.noticeBanner.isNotBlank()) 1 else 0)
 
     BackHandler(enabled = tab != 0) { tab = 0 }
     ToolScaffold(
@@ -117,6 +117,15 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
                 RText("📢 ঘোষণা", 16, FontWeight.Bold, HubInk)
                 Spacer(Modifier.height(4.r))
                 RText(AdminConfig.noticeBanner, 15, FontWeight.Medium, C.Ink, maxLines = 4)
+            }
+        }
+        if (AdminConfig.posterUrl.isNotBlank()) {
+            GameCard {
+                if (AdminConfig.posterTitle.isNotBlank()) {
+                    RText("🖼️ ${AdminConfig.posterTitle}", 16, FontWeight.Bold, HubInk)
+                    Spacer(Modifier.height(6.r))
+                }
+                AdminImagePreview(AdminConfig.posterUrl, Modifier.fillMaxWidth().height(150.r).clip(RoundedCornerShape(14.r)))
             }
         }
         if (AdminConfig.hasPendingGlobalGift()) {
@@ -166,8 +175,23 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
             title = { RText("🔔 নোটিফিকেশন ও গিফট", 21, FontWeight.Bold, C.Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
-                    if (AdminConfig.noticeBanner.isBlank() && !AdminConfig.hasPendingGlobalGift()) {
+                    if (AdminConfig.noticeBanner.isBlank() && !AdminConfig.hasPendingGlobalGift() && !AdminConfig.hasPendingDirectGift()) {
                         RText("নতুন কোনো নোটিফিকেশন বা গিফট নেই।", 15, FontWeight.Normal, C.StatLabelBn)
+                    }
+                    if (AdminConfig.hasPendingDirectGift()) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.r)).background(Color(0xFFDCFCE7)).padding(10.r),
+                            verticalArrangement = Arrangement.spacedBy(6.r),
+                        ) {
+                            RText("🎁 অ্যাডমিন স্পেশাল গিফট!", 16, FontWeight.Bold, Color(0xFF166534))
+                            RText("🪙 +${bnNum(AdminConfig.directGiftCoins)} · 💎 +${bnNum(AdminConfig.directGiftGems)}", 14, FontWeight.SemiBold, Color(0xFF15803D))
+                            RoundButton("🎁 গিফট নিন", TGreen, Modifier.fillMaxWidth()) {
+                                val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                                if (AdminConfig.claimDirectGift(context, target)) {
+                                    Toast.makeText(context, "🎉 গিফট যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
                     }
                     if (AdminConfig.noticeBanner.isNotBlank()) {
                         RText("📢 ${AdminConfig.noticeBanner}", 16, FontWeight.SemiBold, HubInk, maxLines = 4)

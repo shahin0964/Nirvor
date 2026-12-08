@@ -43,6 +43,8 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
         private set
     var spinDay by mutableLongStateOf(sp.getLong("spinDay", 0))
         private set
+    var luckyShotDay by mutableLongStateOf(sp.getLong("luckyShotDay", 0))
+        private set
     var boxAt by mutableLongStateOf(sp.getLong("boxAt", 0))
         private set
     var vipUntil by mutableLongStateOf(sp.getLong("vipUntil", 0))
@@ -108,6 +110,13 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
     // ---------------------------------------------------------------- lucky spin
 
     fun freeSpin(): Boolean = today() > spinDay
+
+    fun luckyShotReady(): Boolean = today() > luckyShotDay
+
+    fun useLuckyShot() {
+        luckyShotDay = today()
+        sp.edit().putLong("luckyShotDay", luckyShotDay).apply()
+    }
 
     /** Spins once (free once a day, else [SPIN_GEMS] gems). Returns the slot it stops on, or -1 when it cannot be paid. */
     fun spin(random: Random = Random.Default): Int {

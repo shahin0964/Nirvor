@@ -80,7 +80,7 @@ private class CarromMatch(mode: CarromMode) {
 private const val FULL_PULL = 250f
 
 /** Pull → velocity direction and speed; null when too short. */
-private fun aimOf(pull: Offset?, forceStat: Int = 5): Triple<Double, Double, Double>? {
+internal fun aimOf(pull: Offset?, forceStat: Int = 5): Triple<Double, Double, Double>? {
     val p = pull ?: return null
     val len = hypot(p.x, p.y)
     if (len < 14f) return null
@@ -241,7 +241,7 @@ private const val FRAME = 44f
 /** Frames a pocket effect lasts. */
 private const val POCKET_FX = 30f
 
-private class CarromGeo(size: Size, val flip: Boolean) {
+internal class CarromGeo(size: Size, val flip: Boolean) {
     val side = min(size.width, size.height)
     val k = side / (Carrom.SIZE.toFloat() + FRAME * 2)
     val left = (size.width - side) / 2
@@ -263,7 +263,7 @@ private fun modePalette(mode: CarromMode, equipped: List<Color>): Pair<List<Colo
 }
 
 @Composable
-private fun CarromStrikerSlider(
+internal fun CarromStrikerSlider(
     profile: GameProfile,
     value: Float,
     enabled: Boolean,
@@ -430,7 +430,7 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, mode: CarromMo
     }
 }
 
-private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>, accent: Color = Color(0xFFF59E0B)) {
+internal fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>, accent: Color = Color(0xFFF59E0B)) {
     val k = g.k
     val s = Carrom.SIZE.toFloat()
     val o = Offset(g.left, g.top)
@@ -505,7 +505,7 @@ private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>, accent: Color = Co
     }
 }
 
-private fun DrawScope.coin(g: CarromGeo, base: Offset, i: Int, colors: List<Color>, scale: Float, lift: Float = 0f, style: String = "rings") {
+internal fun DrawScope.coin(g: CarromGeo, base: Offset, i: Int, colors: List<Color>, scale: Float, lift: Float = 0f, style: String = "rings") {
     val c = if (i == Carrom.QUEEN) Color(0xFFD3193B) else if (i < 9) colors[0] else colors[1]
     val r = Carrom.COIN.toFloat() * g.k * scale
     if (r <= 0) return
@@ -515,7 +515,7 @@ private fun DrawScope.coin(g: CarromGeo, base: Offset, i: Int, colors: List<Colo
     puckFace(if (i == Carrom.QUEEN) "rings" else style, at, r, c, i == Carrom.QUEEN)
 }
 
-private fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale: Float, lift: Float = 0f, style: String = "classic", spin: Float = 0f) {
+internal fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale: Float, lift: Float = 0f, style: String = "classic", spin: Float = 0f) {
     val r = Carrom.STRIKER.toFloat() * g.k * scale
     if (r <= 0) return
     val at = if (lift > 0f) pieceSide(base, r, c[0], r * lift) else base

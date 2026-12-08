@@ -81,7 +81,14 @@ internal fun CarromHome(
     var showLuckyShot by remember { mutableStateOf(false) }
     var showLeaderboard by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = tab != 0) { tab = 0 }
+    BackHandler(enabled = showLuckyShot || tab != 0) {
+        if (showLuckyShot) showLuckyShot = false else tab = 0
+    }
+
+    if (showLuckyShot) {
+        CarromLuckyShotScreen(profile) { showLuckyShot = false }
+        return
+    }
 
     val gifts = (if (hub.dailyReady()) 1 else 0) + (if (hub.freeSpin()) 1 else 0) + (if (hub.freeBoxIn() == 0L) 1 else 0)
     val passReady = Hub.TIERS.indices.count { hub.tierReady(it, false) || hub.tierReady(it, true) }
@@ -109,6 +116,7 @@ internal fun CarromHome(
                 // ── Top Quick Actions (Free Rewards, Lucky Shot, Leaderboard) ──
                 TopQuickRow(
                     gifts = gifts,
+                    luckyReady = hub.luckyShotReady(),
                     onFreeRewards = { tab = 3 },
                     onLuckyShot = { showLuckyShot = true },
                     onLeaderboard = { showLeaderboard = true },
@@ -200,19 +208,14 @@ internal fun CarromHome(
 
     if (showSettings) CarromSettingsDialog(profile) { showSettings = false }
     if (showInbox) CarromInboxDialog(gifts, passReady, mythicsReady) { showInbox = false }
-    if (showLuckyShot) LuckyShotDialog(profile) { showLuckyShot = false }
     if (showLeaderboard) LeaderboardDialog(profile, shownName) { showLeaderboard = false }
 }
 
 @Composable
-private fun TopQuickRow(gifts: Int, onFreeRewards: () -> Unit, onLuckyShot: () -> Unit, onLeaderboard: () -> Unit) {
-    var secLeft by remember { mutableIntStateOf(23 * 3600 + 44 * 60) }
-    LaunchedEffect(Unit) { while (secLeft > 0) { delay(1000); secLeft-- } }
-    val h = secLeft / 3600
-    val m = (secLeft / 60) % 60
+private fun TopQuickRow(gifts: Int, luckyReady: Boolean, onFreeRewards: () -> Unit, onLuckyShot: () -> Unit, onLeaderboard: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
         QuickTile("🎁", "ফ্রি পুরস্কার", if (gifts > 0) "নিন!" else "চেক", gifts, Modifier.weight(1f), onFreeRewards)
-        QuickTile("🎯", "লাকি শট", "${bnNum(h)}ঘ ${bnNum(m)}মি", 0, Modifier.weight(1f), onLuckyShot)
+        QuickTile("🎯", "লাকি শট", if (luckyReady) "রেডি! ১ শট" else "কাল আবার", if (luckyReady) 1 else 0, Modifier.weight(1f), onLuckyShot)
         QuickTile("📊", "লিডারবোর্ড", "৫দিন বাকি", 0, Modifier.weight(1f), onLeaderboard)
     }
 }
@@ -433,45 +436,6 @@ private fun CarromInboxDialog(gifts: Int, passReady: Int, mythicsReady: Int, onD
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { RText("বন্ধ", 18, FontWeight.Bold, TGreen) } },
-    )
-}
-
-@Composable
-private fun LuckyShotDialog(profile: GameProfile, onDismiss: () -> Unit) {
-    var resultMsg by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1B1430),
-        title = { RText("🎯 লাকি শট", 24, FontWeight.Bold, Color.White) },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.r)) {
-                RText("বুলস-আই টার্গেটে শট মারুন — কয়েন বা জেম জিতুন!", 17, FontWeight.Normal, Color.White.copy(alpha = 0.85f), maxLines = 2, align = TextAlign.Center)
-                Canvas(Modifier.size(180.r)) {
-                    val c = Offset(size.width / 2, size.height / 2)
-                    drawCircle(Color(0xFFEF4444), size.minDimension * 0.45f, c, style = Stroke(10f))
-                    drawCircle(Color(0xFFFDE047), size.minDimension * 0.28f, c, style = Stroke(10f))
-                    drawCircle(Color(0xFF22C55E), size.minDimension * 0.14f, c)
-                }
-                if (resultMsg.isNotEmpty()) {
-                    RText(resultMsg, 20, FontWeight.Bold, Color(0xFFFDE047), align = TextAlign.Center)
-                }
-            }
-        },
-        confirmButton = {
-            if (resultMsg.isEmpty()) {
-                TextButton(onClick = {
-                    val roll = Random.nextInt(100)
-                    resultMsg = when {
-                        roll < 20 -> { profile.gift(30, 0, 5); "🎯 বুলস-আই! +৫ 💎 জেম" }
-                        roll < 65 -> { profile.gift(20, 150, 0); "🔥 দারুণ শট! +১৫০ 🪙 কয়েন" }
-                        else -> { profile.gift(10, 60, 0); "👍 ভালো চেষ্টা! +৬০ 🪙 কয়েন" }
-                    }
-                }) { RText("🚀 শট মারুন", 19, FontWeight.Bold, Color(0xFF4ADE80)) }
-            } else {
-                TextButton(onClick = onDismiss) { RText("দারুণ!", 19, FontWeight.Bold, Color(0xFF4ADE80)) }
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { RText("বন্ধ", 18, FontWeight.Medium, Color.White.copy(alpha = 0.7f)) } },
     )
 }
 

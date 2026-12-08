@@ -333,6 +333,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             .putString("itemStats", d.itemStats.entries.joinToString(",") { "${it.key}=${it.value.aim}:${it.value.force}:${it.value.time}" })
             .putString("shards", d.shards.entries.joinToString(",") { "${it.key}=${it.value}" })
             .putInt("rp", d.rp)
+            .putString("sig", com.nirvor.app.games.net.AntiCheat.signEconomy(game.name, d.xp, d.coins, d.gems, d.rp))
             .putLong("dailyDay", d.dailyDay).putInt("dailyStreak", d.dailyStreak).putLong("firstWin", d.firstWinDay)
             .apply()
     }
@@ -354,10 +355,16 @@ class GameProfile private constructor(context: Context, val game: GameId) {
         val parsedShards = pairs("shards").orEmpty().mapNotNull { (k, v) ->
             v.toIntOrNull()?.let { k to it }
         }.toMap()
+        val rawXp = sp.getInt("xp", z.xp)
+        val rawCoins = sp.getInt("coins", z.coins)
+        val rawGems = sp.getInt("gems", z.gems)
+        val rawRp = sp.getInt("rp", z.rp)
+        val savedSig = sp.getString("sig", null)
+        val tampered = savedSig != null && savedSig != com.nirvor.app.games.net.AntiCheat.signEconomy(game.name, rawXp, rawCoins, rawGems, rawRp)
         return ProfileData(
-            xp = sp.getInt("xp", z.xp),
-            coins = sp.getInt("coins", z.coins),
-            gems = sp.getInt("gems", z.gems),
+            xp = if (tampered) z.xp else rawXp,
+            coins = if (tampered) z.coins else rawCoins,
+            gems = if (tampered) z.gems else rawGems,
             wins = sp.getInt("wins", 0),
             losses = sp.getInt("losses", 0),
             draws = sp.getInt("draws", 0),
@@ -373,7 +380,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             firstWinDay = sp.getLong("firstWin", 0),
             itemStats = parsedStats,
             shards = parsedShards,
-            rp = sp.getInt("rp", z.rp),
+            rp = if (tampered) z.rp else rawRp,
         )
     }
 

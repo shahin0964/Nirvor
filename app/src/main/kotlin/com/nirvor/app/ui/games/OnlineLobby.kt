@@ -66,6 +66,10 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
 
     fun start(label: String, block: suspend (Matchmaker) -> Session?) {
         if (job != null) return
+        if (!com.nirvor.app.games.net.AntiCheat.isGenuine(context)) {
+            error = "নিরাপত্তা যাচাই ব্যর্থ হয়েছে — অফিশিয়াল অ্যাপ ব্যবহার করুন"
+            return
+        }
         error = ""
         toBot = false
         status = label

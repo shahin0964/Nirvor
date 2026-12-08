@@ -105,7 +105,7 @@
         },
         "chat": {
           "$side": {
-            ".write": "auth != null && ($side === 'h' && root.child('rooms/' + $room + '/host/uid').val() === auth.uid || $side === 'g' && root.child('rooms/' + $room + '/guest/uid').val() === auth.uid)",
+            ".write": "auth != null && ($side === 'h' && root.child('rooms/' + $room + '/host/uid').val() === auth.uid || $side === 'g' && root.child('rooms/' + $room + '/guest/uid').val() === auth.uid) && (!data.exists() || newData.child('t').val() >= data.child('t').val() + 1500)",
             ".validate": "newData.hasChildren(['msg', 't'])",
             "msg": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
@@ -166,7 +166,7 @@
         ".read": "auth != null",
         ".indexOn": "rp",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && ((!data.exists() && newData.child('rp').val() <= 200 && newData.child('wins').val() <= 5) || (data.exists() && newData.child('rp').val() <= data.child('rp').val() + 50 && newData.child('wins').val() <= data.child('wins').val() + 1))",
           ".validate": "newData.hasChildren(['nick', 'avatar', 'wins', 'rp', 'level', 't'])",
           "nick": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"

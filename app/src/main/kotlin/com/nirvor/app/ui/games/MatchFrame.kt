@@ -197,8 +197,8 @@ internal fun MatchFrame(
     }
 
     fun sendQuick(msg: String) {
-        val clean = msg.trim().take(60)
-        if (clean.isEmpty()) return
+        val clean = com.nirvor.app.games.net.AntiCheat.cleanChat(msg)
+        if (clean.isEmpty() || !com.nirvor.app.games.net.AntiCheat.canSendChat()) return
         myBubble = clean
         showChat = false
         chatInput = ""

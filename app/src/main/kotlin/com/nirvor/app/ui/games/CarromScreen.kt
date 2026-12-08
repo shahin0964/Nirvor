@@ -38,6 +38,7 @@ import com.nirvor.app.games.MatchEnd
 import com.nirvor.app.games.Slot
 import com.nirvor.app.games.carrom.Carrom
 import com.nirvor.app.games.carrom.CarromBot
+import com.nirvor.app.games.carrom.CarromMode
 import com.nirvor.app.games.carrom.CarromState
 import com.nirvor.app.games.carrom.Physics
 import com.nirvor.app.games.carrom.Run
@@ -58,8 +59,8 @@ import kotlin.math.sqrt
 /** A coin falling into a pocket: which, where, and at which frame. */
 private class Drop(val disc: Int, val x: Float, val y: Float, val frame: Int)
 
-private class CarromMatch {
-    var state by mutableStateOf(CarromState.initial())
+private class CarromMatch(mode: CarromMode) {
+    var state by mutableStateOf(CarromState.initial(mode = mode))
     var striker by mutableFloatStateOf((Carrom.SIZE / 2).toFloat())
 
     /** The pull, in board units (from where the finger went down). */
@@ -85,9 +86,9 @@ private fun aimOf(pull: Offset?, forceStat: Int = 5): Triple<Double, Double, Dou
 }
 
 @Composable
-fun CarromScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> Unit) {
+fun CarromScreen(profile: GameProfile, name: String, rival: Rival, mode: CarromMode = CarromMode.Classic, onExit: () -> Unit) {
     var round by remember { mutableIntStateOf(0) }
-    val match = remember(round) { CarromMatch() }
+    val match = remember(round, mode) { CarromMatch(mode) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val sound = rememberSound(profile)
@@ -192,8 +193,16 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, onExit: () ->
         else -> ""
     }
     MatchFrame(
-        profile, rival, name, round, s.turn, s.shots, 6, match.result, s.pocketed(me), note,
-        badge = { p -> (if (s.cover == p) "👑 " else if (s.pending == p) "❗ " else "") + (if (p == 1) "⚪ " else "⚫ ") + "${bnNum(s.pocketed(p))}/৯" },
+        profile, rival, name, round, s.turn, s.shots, 6, match.result,
+        if (mode == CarromMode.Freestyle) (if (me == 1) s.p1Pts else s.p2Pts) else s.pocketed(me),
+        note,
+        badge = { p ->
+            if (mode == CarromMode.Freestyle) {
+                "🏆 ${bnNum(if (p == 1) s.p1Pts else s.p2Pts)}/১০০"
+            } else {
+                (if (s.cover == p) "👑 " else if (s.pending == p) "❗ " else "") + (if (p == 1) "⚪ " else "⚫ ") + "${bnNum(s.pocketed(p))}/৯"
+            }
+        },
         sound = sound,
         onForceEnd = { if (match.result == null) match.result = it },
         onAgain = { round++ },

@@ -269,11 +269,30 @@ object Physics {
     }
 }
 
+enum class CarromMode(val title: String, val sub: String) {
+    DiscPool("ডিস্ক পুল", "কুইন ছাড়া, নিজের গুটি আগে শেষ"),
+    Classic("ক্যারাম", "আসল নিয়ম · কুইন ও কভার"),
+    Freestyle("ফ্রিস্টাইল", "পয়েন্ট খেলা · সাদা ২০, কালো ১০, কুইন ৫০"),
+    Champions("চ্যাম্পিয়ন্স", "টুর্নামেন্ট ইভেন্ট ম্যাচ"),
+    Challenge("ক্যারাম চ্যালেঞ্জ", "১২ শটে সর্বোচ্চ গুটি"),
+}
+
 /**
  * The match between shots. [pending]: who pocketed the queen and must cover it (0 = nobody);
  * [cover]: who covered it.
  */
-class CarromState(val table: Table, val turn: Int, val pending: Int = 0, val cover: Int = 0, val shots: Int = 0, val note: String = "", val end: MatchEnd? = null) {
+class CarromState(
+    val table: Table,
+    val turn: Int,
+    val pending: Int = 0,
+    val cover: Int = 0,
+    val shots: Int = 0,
+    val note: String = "",
+    val end: MatchEnd? = null,
+    val mode: CarromMode = CarromMode.Classic,
+    val p1Pts: Int = 0,
+    val p2Pts: Int = 0,
+) {
 
     fun pocketed(player: Int) = 9 - table.left(player)
 
@@ -288,10 +307,43 @@ class CarromState(val table: Table, val turn: Int, val pending: Int = 0, val cov
         var pend = pending
         var cov = cover
         var again = false
+        var pts1 = p1Pts
+        var pts2 = p2Pts
         val notes = ArrayList<String>()
 
         fun giveBack(i: Int) = place(t, i)
         fun giveBackOne(player: Int) = (0 until 18).firstOrNull { !t.on[it] && Carrom.owner(it) == player }?.let { giveBack(it) }
+
+        if (mode == CarromMode.Freestyle) {
+            if (run.foul) {
+                notes += "ফাউল! স্ট্রাইকার পড়েছে"
+                run.pocketed.forEach { giveBack(it) }
+                if (me == 1) pts1 = (pts1 - 10).coerceAtLeast(0) else pts2 = (pts2 - 10).coerceAtLeast(0)
+            } else if (run.pocketed.isNotEmpty()) {
+                again = true
+                val gained = run.pocketed.sumOf { i ->
+                    when {
+                        i == Carrom.QUEEN -> 50
+                        Carrom.owner(i) == 1 -> 20
+                        else -> 10
+                    }
+                }
+                if (me == 1) pts1 += gained else pts2 += gained
+                notes += "+${bn(gained)} পয়েন্ট!"
+            }
+            val n = shots + 1
+            val anyLeft = (0 until Carrom.COINS).any { t.on[it] }
+            val end = when {
+                pts1 >= 100 -> MatchEnd(1, "১০০+ পয়েন্টে জয়!")
+                pts2 >= 100 -> MatchEnd(2, "১০০+ পয়েন্টে জয়!")
+                !anyLeft || n >= SHOT_LIMIT -> MatchEnd(
+                    if (pts1 == pts2) 0 else if (pts1 > pts2) 1 else 2,
+                    "পয়েন্ট: ${bn(pts1)} বনাম ${bn(pts2)}",
+                )
+                else -> null
+            }
+            return CarromState(t, if (again) me else other, 0, 0, n, notes.joinToString(" · "), end, mode, pts1, pts2)
+        }
 
         if (run.foul) {
             notes += "ফাউল! স্ট্রাইকার পড়েছে"
@@ -333,26 +385,29 @@ class CarromState(val table: Table, val turn: Int, val pending: Int = 0, val cov
             if (theirs > 0 && own == 0 && notes.isEmpty()) notes += "বিপক্ষের গুটি পড়েছে"
         }
 
-        // The last coin may not go before the queen is covered.
-        for (p in intArrayOf(me, other)) {
-            if (t.left(p) == 0 && cov == 0) {
-                giveBackOne(p)
-                notes += "রানি কভার না করে শেষ গুটি ফেলা যায় না"
-                if (pend == me && p == me) {
-                    giveBack(Carrom.QUEEN)
-                    pend = 0
+        if (mode != CarromMode.DiscPool) {
+            // The last coin may not go before the queen is covered.
+            for (p in intArrayOf(me, other)) {
+                if (t.left(p) == 0 && cov == 0) {
+                    giveBackOne(p)
+                    notes += "রানি কভার না করে শেষ গুটি ফেলা যায় না"
+                    if (pend == me && p == me) {
+                        giveBack(Carrom.QUEEN)
+                        pend = 0
+                    }
+                    again = false
                 }
-                again = false
             }
         }
         val n = shots + 1
+        val limit = if (mode == CarromMode.Challenge) 12 else SHOT_LIMIT
         val end = when {
             t.left(me) == 0 -> MatchEnd(me, "সব গুটি পকেটে" + queenNote(me, cov))
             t.left(other) == 0 -> MatchEnd(other, "সব গুটি পকেটে" + queenNote(other, cov))
-            n >= SHOT_LIMIT -> {
+            n >= limit -> {
                 val a = 9 - t.left(1) + if (cov == 1) 3 else 0
                 val b = 9 - t.left(2) + if (cov == 2) 3 else 0
-                MatchEnd(if (a == b) 0 else if (a > b) 1 else 2, "${bn(SHOT_LIMIT)} শট শেষ, গুটি গুনে ফল")
+                MatchEnd(if (a == b) 0 else if (a > b) 1 else 2, "${bn(limit)} শট শেষ, গুটি গুনে ফল")
             }
             else -> null
         }
@@ -361,7 +416,7 @@ class CarromState(val table: Table, val turn: Int, val pending: Int = 0, val cov
             giveBack(Carrom.QUEEN)
             pend = 0
         }
-        return CarromState(t, if (again) me else other, pend, cov, n, notes.joinToString(" · "), end)
+        return CarromState(t, if (again) me else other, pend, cov, n, notes.joinToString(" · "), end, mode, pts1, pts2)
     }
 
     private fun queenNote(winner: Int, cov: Int) = if (cov == winner) " (রানিসহ)" else ""
@@ -371,7 +426,11 @@ class CarromState(val table: Table, val turn: Int, val pending: Int = 0, val cov
     companion object {
         const val SHOT_LIMIT = 120
 
-        fun initial(first: Int = 1) = CarromState(Table.initial(), first)
+        fun initial(first: Int = 1, mode: CarromMode = CarromMode.Classic): CarromState {
+            val t = Table.initial()
+            if (mode == CarromMode.DiscPool) t.on[Carrom.QUEEN] = false
+            return CarromState(t, first, mode = mode)
+        }
 
         /** Puts disc [i] back as near to the centre as there is room. */
         fun place(t: Table, i: Int) {

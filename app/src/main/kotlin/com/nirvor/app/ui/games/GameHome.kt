@@ -62,6 +62,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
     val profile = remember(game) { GameProfile.of(context, game) }
     var rival by remember(game) { mutableStateOf<Rival?>(null) }
     var lobby by remember(game) { mutableStateOf(false) }
+    var carromMode by remember(game) { mutableStateOf(com.nirvor.app.games.carrom.CarromMode.Classic) }
     var tab by rememberSaveable(game) { mutableIntStateOf(0) }
     val shown = profile.player.nick.ifBlank { name }.ifBlank { "আপনি" }
 
@@ -69,7 +70,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
         val exit = { rival = null }
         when (game) {
             GameId.SholoGuti -> SholoGutiScreen(profile, shown, r, exit)
-            GameId.Carrom -> CarromScreen(profile, shown, r, exit)
+            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, exit)
             GameId.KolomFight -> KolomScreen(profile, shown, r, exit)
             GameId.BaghBondi -> BaghScreen(profile, shown, r, exit)
             GameId.DagTana -> DagScreen(profile, shown, r, exit)
@@ -84,6 +85,22 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
             lobby = false
             rival = Rival.Online(it)
         }
+        return
+    }
+    if (game == GameId.Carrom) {
+        CarromHome(
+            profile = profile,
+            shownName = shown,
+            onBack = onBack,
+            onOnline = { mode ->
+                carromMode = mode
+                lobby = true
+            },
+            onPlay = { mode, r ->
+                carromMode = mode
+                rival = r
+            },
+        )
         return
     }
 

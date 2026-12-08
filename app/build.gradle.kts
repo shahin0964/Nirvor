@@ -169,4 +169,6 @@ dependencies {
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // Tool Box — Office: join / split PDFs and read the text of PDF pages (Word, PDF, Excel files are written by the app's own Kotlin code)
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // Google AdMob for rewarded Free Coin ads
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 }

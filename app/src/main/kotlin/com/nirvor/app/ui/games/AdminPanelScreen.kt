@@ -309,6 +309,8 @@ private fun AdminNoticeEventsTab(selectedGame: GameId, busy: Boolean, setBusy: (
     var xpX2 by remember(AdminConfig.xpMultiplier) { mutableStateOf(AdminConfig.xpMultiplier >= 2) }
     var boxHrs by remember(AdminConfig.freeBoxHours) { mutableStateOf(AdminConfig.freeBoxHours.toString()) }
     var spinX by remember(AdminConfig.spinMultiplier) { mutableStateOf(AdminConfig.spinMultiplier.toString()) }
+    var adsOn by remember(AdminConfig.adsEnabled) { mutableStateOf(AdminConfig.adsEnabled) }
+    var adCoins by remember(AdminConfig.adRewardCoins) { mutableStateOf(AdminConfig.adRewardCoins.toString()) }
     var pTitle by remember(AdminConfig.posterTitle) { mutableStateOf(AdminConfig.posterTitle) }
     var pUrl by remember(AdminConfig.posterUrl) { mutableStateOf(AdminConfig.posterUrl) }
     var minVer by remember(AdminConfig.minVersionCode) { mutableStateOf(AdminConfig.minVersionCode.toString()) }
@@ -332,6 +334,11 @@ private fun AdminNoticeEventsTab(selectedGame: GameId, busy: Boolean, setBusy: (
         }
         AdminSwitchRow("🪙 2x কয়েন ইভেন্ট", coinX2) { coinX2 = it }
         AdminSwitchRow("⭐ 2x XP ইভেন্ট", xpX2) { xpX2 = it }
+        AdminSwitchRow("🎬 AdMob ফ্রি কয়েন অ্যাড চালু", adsOn) { adsOn = it }
+        if (adsOn) {
+            AdminField(adCoins, { adCoins = it.filter(Char::isDigit).take(4) }, "প্রতি ভিডিও অ্যাডে কয়েন", Modifier.fillMaxWidth(), number = true)
+            Spacer(Modifier.height(6.r))
+        }
         Spacer(Modifier.height(8.r))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.r)) {
             AdminField(discount, { discount = it.filter(Char::isDigit).take(2) }, "স্টোর ছাড় (%)", Modifier.weight(1f), number = true)
@@ -369,6 +376,8 @@ private fun AdminNoticeEventsTab(selectedGame: GameId, busy: Boolean, setBusy: (
                         xpX = if (xpX2) 2 else 1,
                         boxHrs = (boxHrs.toIntOrNull() ?: 6).coerceIn(1, 24),
                         spinX = (spinX.toIntOrNull() ?: 1).coerceIn(1, 3),
+                        adsOn = adsOn,
+                        adCoins = (adCoins.toIntOrNull() ?: 100).coerceIn(10, 5_000),
                         pTitle = pTitle.trim(),
                         pUrl = pUrl.trim(),
                         minVer = minVer.toIntOrNull() ?: 0,

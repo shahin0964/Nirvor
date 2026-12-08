@@ -92,6 +92,10 @@ object AdminConfig {
         private set
     var spinMultiplier by mutableIntStateOf(1)
         private set
+    var adsEnabled by mutableStateOf(true)
+        private set
+    var adRewardCoins by mutableIntStateOf(100)
+        private set
     var posterTitle by mutableStateOf("")
         private set
     var posterUrl by mutableStateOf("")
@@ -158,6 +162,8 @@ object AdminConfig {
         xpMultiplier = o.optInt("xpX", 1).coerceIn(1, 5)
         freeBoxHours = o.optInt("boxHrs", 6).coerceIn(1, 24)
         spinMultiplier = o.optInt("spinX", 1).coerceIn(1, 3)
+        adsEnabled = o.optBoolean("adsOn", true)
+        adRewardCoins = o.optInt("adCoins", 100).coerceIn(10, 5_000)
         posterTitle = o.optString("posterTitle", "")
         posterUrl = o.optString("posterUrl", "")
         globalGiftId = o.optString("giftId", "")
@@ -262,6 +268,8 @@ object AdminConfig {
             .put("xpX", xpMultiplier)
             .put("boxHrs", freeBoxHours)
             .put("spinX", spinMultiplier)
+            .put("adsOn", adsEnabled)
+            .put("adCoins", adRewardCoins)
             .put("posterTitle", posterTitle)
             .put("posterUrl", posterUrl)
             .put("giftId", globalGiftId)
@@ -491,6 +499,8 @@ object AdminConfig {
         xpX: Int = xpMultiplier,
         boxHrs: Int = freeBoxHours,
         spinX: Int = spinMultiplier,
+        adsOn: Boolean = adsEnabled,
+        adCoins: Int = adRewardCoins,
         pTitle: String = posterTitle,
         pUrl: String = posterUrl,
         giftId: String = globalGiftId,
@@ -518,6 +528,8 @@ object AdminConfig {
             xpMultiplier = xpX.coerceIn(1, 5)
             freeBoxHours = boxHrs.coerceIn(1, 24)
             spinMultiplier = spinX.coerceIn(1, 3)
+            adsEnabled = adsOn
+            adRewardCoins = adCoins.coerceIn(10, 5_000)
             posterTitle = pTitle
             posterUrl = pUrl
             globalGiftId = giftId

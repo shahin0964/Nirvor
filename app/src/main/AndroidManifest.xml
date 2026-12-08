@@ -48,6 +48,10 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Nirvor">
 
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-5241695631813558~3236655851" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

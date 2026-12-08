@@ -159,6 +159,7 @@ internal fun CarromHome(
     val adminGiftCount = (if (com.nirvor.app.games.net.AdminConfig.hasPendingGlobalGift()) 1 else 0) + (if (com.nirvor.app.games.net.AdminConfig.hasPendingDirectGift()) 1 else 0)
     val adminNoticeCount = if (com.nirvor.app.games.net.AdminConfig.noticeBanner.isNotBlank()) 1 else 0
     val inboxCount = gifts + passReady + mythicsReady + adminGiftCount + adminNoticeCount
+    LaunchedEffect(Unit) { com.nirvor.app.games.net.AdManager.init(context) }
 
     ToolScaffold(
         game.title,
@@ -259,7 +260,16 @@ internal fun CarromHome(
                     ) {
                         SideRoundIcon("🎡", "স্পিন", if (hub.freeSpin()) 1 else 0) { subPage = CarromSubPage.LuckySpin }
                         SideRoundIcon("🎬", "ফ্রি কয়েন", 0) {
-                            Toast.makeText(context, "⏳ শীঘ্রই আসছে!", Toast.LENGTH_SHORT).show()
+                            com.nirvor.app.games.net.AdManager.showFreeCoinAd(
+                                context = context,
+                                onReward = { rewardCoins ->
+                                    profile.gift(0, rewardCoins, 0)
+                                    Toast.makeText(context, "🎉 ভিডিও দেখে 🪙 +${bnNum(rewardCoins)} কয়েন পেয়েছেন!", Toast.LENGTH_LONG).show()
+                                },
+                                onStatus = { msg ->
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                },
+                            )
                         }
                     }
 

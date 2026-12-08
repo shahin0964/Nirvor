@@ -101,7 +101,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
             com.nirvor.app.games.net.AdminConfig.isBanned -> GameCard {
                 RText("🚫 আপনার অ্যাকাউন্ট সাময়িকভাবে বন্ধ আছে", 20, FontWeight.Bold, C.Danger, maxLines = 2)
             }
-            com.nirvor.app.games.net.AdminConfig.maintenanceMode || profile.game.name in com.nirvor.app.games.net.AdminConfig.disabledGames -> GameCard {
+            (com.nirvor.app.games.net.AdminConfig.maintenanceMode || profile.game.name in com.nirvor.app.games.net.AdminConfig.disabledGames) && !com.nirvor.app.games.net.AdminConfig.isAdmin -> GameCard {
                 RText("🔧 ${com.nirvor.app.games.net.AdminConfig.maintenanceMsg.ifBlank { "সার্ভারে আপডেটের কাজ চলছে" }}", 19, FontWeight.SemiBold, C.Ink, maxLines = 3)
             }
             !Online.available -> GameCard { RText("এই বিল্ডে অনলাইন খেলা নেই", 20, FontWeight.Medium, C.Ink, maxLines = 2) }

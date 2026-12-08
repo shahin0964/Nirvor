@@ -89,6 +89,7 @@ internal fun CarromHome(
     var showSettings by remember { mutableStateOf(false) }
     var showInbox by remember { mutableStateOf(false) }
     var showPrimeVip by remember { mutableStateOf(false) }
+    var promoDismissed by remember { mutableStateOf(false) }
 
     BackHandler(enabled = arenaMode != null || subPage != null || tab != 0) {
         when {
@@ -164,46 +165,33 @@ internal fun CarromHome(
         game.sub,
         onBack,
         actions = {
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.88f))
-                    .border(1.r, C.TodayBorder, CircleShape)
-                    .clickable { showInbox = true }
-                    .padding(horizontal = 10.r, vertical = 6.r),
-            ) {
-                RText("🔔" + if (inboxCount > 0) " ${bnNum(inboxCount)}" else "", 15, FontWeight.Bold, C.Ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.r), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.88f))
+                        .border(1.r, C.TodayBorder, CircleShape)
+                        .clickable { showInbox = true }
+                        .padding(horizontal = 10.r, vertical = 6.r),
+                ) {
+                    RText("🔔" + if (inboxCount > 0) " ${bnNum(inboxCount)}" else "", 15, FontWeight.Bold, C.Ink)
+                }
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.88f))
+                        .border(1.r, C.TodayBorder, CircleShape)
+                        .clickable { showSettings = true }
+                        .padding(horizontal = 9.r, vertical = 6.r),
+                ) {
+                    RText("⚙️", 15, FontWeight.Bold, C.Ink)
+                }
             }
         },
         backgroundRes = R.drawable.carrom_bg,
         headerFrost = true,
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            ProfileHeader(game, profile, shownName)
-            Column(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 6.r, end = 8.r)
-                    .clickable { showPrimeVip = true },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.prime_pass_icon),
-                    contentDescription = "প্রাইম পাস",
-                    modifier = Modifier.size(50.r).bob(3f),
-                    contentScale = ContentScale.Fit,
-                )
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFFFDE047))
-                        .border(1.r, Color(0xFF92400E), RoundedCornerShape(50))
-                        .padding(horizontal = 7.r, vertical = 1.r),
-                ) {
-                    RText("প্রাইম", 10, FontWeight.Bold, Color(0xFF451A03))
-                }
-            }
-        }
+        ProfileHeader(game, profile, shownName)
 
         CarromImageTabs(
             selected = tab,
@@ -262,11 +250,11 @@ internal fun CarromHome(
                     }
                 }
 
-                // ── 6 Carrom Modes centered (no white card) + Left/Right Round Overlay Icons ──
+                // ── 6 Carrom Modes centered (62% width) + Spacious Left/Right Round Overlay Icons ──
                 Box(Modifier.fillMaxWidth()) {
                     Column(
-                        Modifier.align(Alignment.TopStart).padding(top = 6.r),
-                        verticalArrangement = Arrangement.spacedBy(12.r),
+                        Modifier.align(Alignment.TopStart).padding(top = 6.r, start = 2.r),
+                        verticalArrangement = Arrangement.spacedBy(14.r),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         SideRoundIcon("🎡", "স্পিন", if (hub.freeSpin()) 1 else 0) { subPage = CarromSubPage.LuckySpin }
@@ -276,8 +264,8 @@ internal fun CarromHome(
                     }
 
                     Column(
-                        Modifier.fillMaxWidth(0.70f).align(Alignment.TopCenter),
-                        verticalArrangement = Arrangement.spacedBy(6.r),
+                        Modifier.fillMaxWidth(0.62f).align(Alignment.TopCenter),
+                        verticalArrangement = Arrangement.spacedBy(7.r),
                     ) {
                         ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { arenaMode = CarromMode.DiscPool }
                         ModeRow(CarromMode.Classic, Color(0xFF16A34A), Color(0xFF15803D), hasQueen = true) { arenaMode = CarromMode.Classic }
@@ -288,11 +276,29 @@ internal fun CarromHome(
                     }
 
                     Column(
-                        Modifier.align(Alignment.TopEnd).padding(top = 6.r),
-                        verticalArrangement = Arrangement.spacedBy(12.r),
+                        Modifier.align(Alignment.TopEnd).padding(top = 6.r, end = 2.r),
+                        verticalArrangement = Arrangement.spacedBy(14.r),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        SideRoundIcon("⚙️", "সেটিংস", 0) { showSettings = true }
+                        Column(
+                            Modifier.clickable { showPrimeVip = true },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.prime_pass_icon),
+                                contentDescription = "প্রাইম পাস",
+                                modifier = Modifier.size(54.r).bob(3f),
+                                contentScale = ContentScale.Fit,
+                            )
+                            Spacer(Modifier.height(2.r))
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFFFDE047))
+                                    .border(1.r, Color(0xFF92400E), RoundedCornerShape(50))
+                                    .padding(horizontal = 7.r, vertical = 1.r),
+                            ) { RText("প্রাইম", 10, FontWeight.Bold, Color(0xFF451A03)) }
+                        }
                         SideRoundIcon("📩", "ইনবক্স", inboxCount) { showInbox = true }
                     }
                 }
@@ -321,6 +327,71 @@ internal fun CarromHome(
                 }
             },
             confirmButton = { TextButton(onClick = { showPrimeVip = false }) { RText("ঠিক আছে", 17, FontWeight.Bold, TGreen) } },
+        )
+    }
+
+    val promoItem = if (!promoDismissed) com.nirvor.app.games.net.AdminConfig.latestPromoItem(context) else null
+    val promoEvent = if (!promoDismissed && promoItem == null) com.nirvor.app.games.net.AdminConfig.latestPromoEvent(context) else null
+
+    if (promoItem != null) {
+        val effPrice = com.nirvor.app.games.net.AdminConfig.effectivePrice(promoItem.toStoreItem())
+        AlertDialog(
+            onDismissRequest = {
+                com.nirvor.app.games.net.AdminConfig.markPromoSeen(context, promoItem.id)
+                promoDismissed = true
+            },
+            containerColor = C.Sheet,
+            title = { RText("✨ নতুন স্টোর আইটেম!", 22, FontWeight.Bold, C.Ink) },
+            text = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.r)) {
+                    AdminImagePreview(promoItem.imageUrl, Modifier.size(130.r).bob(4f), ContentScale.Fit)
+                    RText(promoItem.name, 20, FontWeight.Bold, C.Ink)
+                    RText("🎯 Aim ${bnNum(promoItem.aim)} · 💪 Force ${bnNum(promoItem.force)} · ⏱️ Time ${bnNum(promoItem.time)}", 13, FontWeight.SemiBold, Color(0xFFB45309))
+                    RText("দাম: ${if (promoItem.gems) "💎" else "🪙"} ${bnNum(effPrice)}", 18, FontWeight.Bold, TGreen)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    com.nirvor.app.games.net.AdminConfig.markPromoSeen(context, promoItem.id)
+                    promoDismissed = true
+                    tab = 3
+                }) { RText("🛒 স্টোরে দেখুন", 17, FontWeight.Bold, TGreen) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    com.nirvor.app.games.net.AdminConfig.markPromoSeen(context, promoItem.id)
+                    promoDismissed = true
+                }) { RText("পরে দেখব", 16, FontWeight.Medium, C.StatLabel) }
+            },
+        )
+    } else if (promoEvent != null) {
+        AlertDialog(
+            onDismissRequest = {
+                com.nirvor.app.games.net.AdminConfig.markPromoSeen(context, promoEvent.id)
+                promoDismissed = true
+            },
+            containerColor = C.Sheet,
+            title = { RText("⚡ নতুন ফ্ল্যাশ ইভেন্ট!", 22, FontWeight.Bold, Color(0xFF7C3AED)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.r)) {
+                    RText(promoEvent.title, 19, FontWeight.Bold, C.Ink)
+                    RText(promoEvent.desc, 15, FontWeight.Normal, C.StatLabelBn, maxLines = 3)
+                    RText("🎁 পুরস্কার: 🪙 +${bnNum(promoEvent.coins)} · 💎 +${bnNum(promoEvent.gems)}", 16, FontWeight.Bold, TGreen)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    com.nirvor.app.games.net.AdminConfig.markPromoSeen(context, promoEvent.id)
+                    promoDismissed = true
+                    subPage = CarromSubPage.WeeklyEvents
+                }) { RText("🏆 ইভেন্টে যান", 17, FontWeight.Bold, TGreen) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    com.nirvor.app.games.net.AdminConfig.markPromoSeen(context, promoEvent.id)
+                    promoDismissed = true
+                }) { RText("বন্ধ", 16, FontWeight.Medium, C.StatLabel) }
+            },
         )
     }
 }
@@ -406,14 +477,14 @@ private fun SideRoundIcon(emoji: String, label: String, badge: Int, onClick: () 
         Box {
             Box(
                 Modifier
-                    .size(44.r)
-                    .glossy3D(22.r, Color(0xFF92400E).copy(alpha = 0.4f), 0.5f)
+                    .size(52.r)
+                    .glossy3D(26.r, Color(0xFF92400E).copy(alpha = 0.4f), 0.5f)
                     .clip(CircleShape)
                     .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFFEF3C7))))
                     .border(1.5.r, Color(0xFFF59E0B), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                RText(emoji, 20, FontWeight.Normal, C.Ink)
+                RText(emoji, 24, FontWeight.Normal, C.Ink)
             }
             if (badge > 0) {
                 Box(

@@ -426,6 +426,21 @@ object AdminConfig {
 
     fun customStatsFor(id: String): ItemStats? = customItemById(id)?.let { ItemStats(it.aim, it.force, it.time) }
 
+    fun markPromoSeen(context: Context, id: String) {
+        val seen = sp(context).getStringSet("seen_promos", emptySet()).orEmpty() + id
+        sp(context).edit().putStringSet("seen_promos", seen).apply()
+    }
+
+    fun latestPromoItem(context: Context): CustomStoreItem? {
+        val seen = sp(context).getStringSet("seen_promos", emptySet()).orEmpty()
+        return customStoreItems.lastOrNull { it.game == "Carrom" && it.id !in seen }
+    }
+
+    fun latestPromoEvent(context: Context): CustomFlashEvent? {
+        val seen = sp(context).getStringSet("seen_promos", emptySet()).orEmpty()
+        return customFlashEvents.lastOrNull { it.active && it.id !in seen }
+    }
+
     fun effectivePrice(item: StoreItem): Int {
         val base = storePriceOverrides[item.id] ?: item.price
         return if (storeDiscountPct > 0 && base > 0) {

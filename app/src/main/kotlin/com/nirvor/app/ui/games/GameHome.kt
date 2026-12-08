@@ -68,7 +68,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
     val shown = profile.player.nick.ifBlank { name }.ifBlank { "আপনি" }
     androidx.compose.runtime.LaunchedEffect(game) { com.nirvor.app.games.net.AdminConfig.sync(context) }
 
-    if (com.nirvor.app.games.net.AdminConfig.maintenanceMode || game.name in com.nirvor.app.games.net.AdminConfig.disabledGames) {
+    if ((com.nirvor.app.games.net.AdminConfig.maintenanceMode || game.name in com.nirvor.app.games.net.AdminConfig.disabledGames) && !com.nirvor.app.games.net.AdminConfig.isAdmin) {
         ToolScaffold(game.title, "মেইনটেন্যান্স", onBack) {
             GameCard {
                 RText("🔧 ${com.nirvor.app.games.net.AdminConfig.maintenanceMsg.ifBlank { "এই গেমে আপডেটের কাজ চলছে, কিছুক্ষণ পর চেষ্টা করুন" }}", 18, FontWeight.SemiBold, C.Ink, maxLines = 4)

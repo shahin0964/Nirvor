@@ -113,6 +113,17 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
                         Spacer(Modifier.height(12.r))
                         RText(code, 52, FontWeight.Bold, Color(profile.game.colorB))
                         RText("এই কোড বন্ধুকে দিন", 17, FontWeight.Medium, C.StatLabelBn)
+                        Spacer(Modifier.height(10.r))
+                        SmallButton("📤 বন্ধুকে ইনভাইট পাঠান", TGreen, true) {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    android.content.Intent.EXTRA_TEXT,
+                                    "Nirvor অ্যাপে আমার সাথে ${profile.game.title} খেলো! রুম কোড: $code",
+                                )
+                            }
+                            context.startActivity(android.content.Intent.createChooser(send, "বন্ধুকে ইনভাইট করুন"))
+                        }
                     }
                     Spacer(Modifier.height(18.r))
                     SmallButton("বাতিল", C.Danger) { stop() }

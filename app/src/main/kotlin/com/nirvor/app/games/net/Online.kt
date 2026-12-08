@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nirvor.app.BuildConfig
 import com.nirvor.app.games.GameId
+import com.nirvor.app.games.GameProfile
 import com.nirvor.app.games.PlayerProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -244,6 +245,63 @@ object Online {
             )
         } catch (e: IOException) {
             // saved next time
+        }
+    }
+
+    data class LeaderboardRow(
+        val uid: String,
+        val nick: String,
+        val avatar: String,
+        val wins: Int,
+        val rp: Int,
+        val level: Int,
+    )
+
+    suspend fun pushScore(context: Context, profile: GameProfile) = withContext(Dispatchers.IO) {
+        if (!signedIn || profile.player.nick.isBlank()) return@withContext
+        try {
+            val tok = token(context)
+            if (tok.isEmpty() || uid.isEmpty()) return@withContext
+            val d = profile.data
+            db(context).put(
+                "leaderboard/${profile.game.name}/$uid",
+                JSONObject()
+                    .put("nick", profile.player.nick.take(24))
+                    .put("avatar", profile.player.avatarItem.emoji.take(16))
+                    .put("wins", d.wins)
+                    .put("rp", d.rp)
+                    .put("level", d.level)
+                    .put("t", JSONObject().put(".sv", "timestamp"))
+                    .toString(),
+            )
+        } catch (_: Exception) {
+            // best-effort leaderboard sync
+        }
+    }
+
+    suspend fun fetchLeaderboard(context: Context, game: GameId): List<LeaderboardRow> = withContext(Dispatchers.IO) {
+        if (!available || !signedIn) return@withContext emptyList()
+        try {
+            val raw = db(context).get("leaderboard/${game.name}") as? JSONObject ?: return@withContext emptyList()
+            val list = ArrayList<LeaderboardRow>()
+            val keys = raw.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val obj = raw.optJSONObject(id) ?: continue
+                list.add(
+                    LeaderboardRow(
+                        uid = id,
+                        nick = obj.optString("nick", "খেলোয়াড়"),
+                        avatar = obj.optString("avatar", "🙂"),
+                        wins = obj.optInt("wins", 0),
+                        rp = obj.optInt("rp", 100),
+                        level = obj.optInt("level", 1),
+                    )
+                )
+            }
+            list.sortedWith(compareByDescending<LeaderboardRow> { it.rp }.thenByDescending { it.wins }).take(50)
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

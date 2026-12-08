@@ -7,6 +7,18 @@ import androidx.compose.runtime.setValue
 import java.time.LocalDate
 import kotlin.random.Random
 
+enum class RankTier(val bn: String, val emoji: String, val minRp: Int, val color: Long) {
+    Bronze("ব্রোঞ্জ", "🥉", 0, 0xFFCD7F32),
+    Silver("সিলভার", "🥈", 200, 0xFF94A3B8),
+    Gold("গোল্ড", "🥇", 450, 0xFFF59E0B),
+    Platinum("প্লাটিনাম", "💎", 800, 0xFF38BDF8),
+    Grandmaster("গ্র্যান্ডমাস্টার", "👑", 1300, 0xFFF43F5E);
+
+    companion object {
+        fun of(rp: Int): RankTier = entries.lastOrNull { rp >= it.minRp } ?: Bronze
+    }
+}
+
 enum class StatKind(val title: String, val emoji: String) {
     Aim("নিশানা (Aim)", "🎯"),
     Force("শক্তি (Force)", "💪"),
@@ -64,11 +76,13 @@ data class ProfileData(
     val firstWinDay: Long = 0,
     val itemStats: Map<String, ItemStats> = emptyMap(),
     val shards: Map<String, Int> = emptyMap(),
+    val rp: Int = 100,
 ) {
     val level get() = Economy.levelOf(xp).first
     val xpIn get() = Economy.levelOf(xp).second
     val xpNeed get() = Economy.need(level)
     val played get() = wins + losses + draws
+    val rank: RankTier get() = RankTier.of(rp)
     fun counter(name: String) = counters[name] ?: 0
 }
 
@@ -254,6 +268,11 @@ class GameProfile private constructor(context: Context, val game: GameId) {
         val gotXp = if (boosted) xp * 2 else xp
         val streak = if (outcome == Outcome.Win) d.streak + 1 else 0
         val won = if (outcome == Outcome.Win) 1 else 0
+        val rpDelta = if (short) 0 else when (outcome) {
+            Outcome.Win -> if (bot == null) 35 else 25
+            Outcome.Draw -> 5
+            Outcome.Loss -> -12
+        }
         val ups = add(
             d.copy(
                 wins = d.wins + won,
@@ -265,6 +284,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
                 captured = d.captured + score,
                 counters = if (boosted) d.counters + (Counter.DOUBLE_XP to d.counter(Counter.DOUBLE_XP) - 1) else d.counters,
                 firstWinDay = if (first) today else d.firstWinDay,
+                rp = (d.rp + rpDelta).coerceAtLeast(0),
             ),
             gotXp,
             coins,
@@ -312,6 +332,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             .putString("counters", d.counters.entries.joinToString(",") { "${it.key}=${it.value}" })
             .putString("itemStats", d.itemStats.entries.joinToString(",") { "${it.key}=${it.value.aim}:${it.value.force}:${it.value.time}" })
             .putString("shards", d.shards.entries.joinToString(",") { "${it.key}=${it.value}" })
+            .putInt("rp", d.rp)
             .putLong("dailyDay", d.dailyDay).putInt("dailyStreak", d.dailyStreak).putLong("firstWin", d.firstWinDay)
             .apply()
     }
@@ -352,6 +373,7 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             firstWinDay = sp.getLong("firstWin", 0),
             itemStats = parsedStats,
             shards = parsedShards,
+            rp = sp.getInt("rp", z.rp),
         )
     }
 

@@ -57,10 +57,11 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.random.Random
 
+private enum class CarromSubPage { LuckyShot, FreeRewards, Leaderboard, LuckySpin, Tournament, PrimePass }
+
 /**
  * Carrom Home Screen built in Nirvor's own clean card design (ToolScaffold + ProfileHeader + HubTabs + GameCard)
- * with large, easy-to-read buttons for all 5 Carrom modes, Lucky Shot, Leaderboard, Bonus, Settings,
- * Friends, Bag (Inventory), Events, and Shop.
+ * with large, easy-to-read buttons and dedicated pages for every feature.
  */
 @Composable
 internal fun CarromHome(
@@ -76,22 +77,53 @@ internal fun CarromHome(
     val d = profile.data
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0=হোম, 1=বন্ধু, 2=ব্যাগ, 3=ইভেন্ট, 4=শপ
     var pickMode by remember { mutableStateOf<CarromMode?>(null) }
+    var subPage by remember { mutableStateOf<CarromSubPage?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showInbox by remember { mutableStateOf(false) }
-    var showLuckyShot by remember { mutableStateOf(false) }
-    var showLeaderboard by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showLuckyShot || tab != 0) {
-        if (showLuckyShot) showLuckyShot = false else tab = 0
+    BackHandler(enabled = subPage != null || tab != 0) {
+        if (subPage != null) subPage = null else tab = 0
     }
 
-    if (showLuckyShot) {
-        CarromLuckyShotScreen(profile) { showLuckyShot = false }
-        return
+    when (subPage) {
+        CarromSubPage.LuckyShot -> {
+            CarromLuckyShotScreen(profile) { subPage = null }
+            return
+        }
+        CarromSubPage.Tournament -> {
+            CarromTournamentScreen(profile, shownName) { subPage = null }
+            return
+        }
+        CarromSubPage.FreeRewards -> {
+            ToolScaffold("🎁 ফ্রি পুরস্কার", "৭ দিনের দৈনিক পুরস্কার", { subPage = null }) {
+                DailyCard(profile)
+            }
+            return
+        }
+        CarromSubPage.LuckySpin -> {
+            var spinPrize by remember { mutableStateOf<com.nirvor.app.games.Prize?>(null) }
+            ToolScaffold("🎡 লাকি স্পিন", "দিনে ১টা স্পিন একদম ফ্রি", { subPage = null }) {
+                LuckySpin(profile) { spinPrize = it }
+            }
+            spinPrize?.let { PrizeDialog(listOf(it)) { spinPrize = null } }
+            return
+        }
+        CarromSubPage.Leaderboard -> {
+            LeaderboardPage(profile, shownName) { subPage = null }
+            return
+        }
+        CarromSubPage.PrimePass -> {
+            PrimePassScreen(profile) { subPage = null }
+            return
+        }
+        null -> Unit
     }
 
+    val primePass = remember { com.nirvor.app.games.carrom.PrimePass.of(context) }
+    val carromEvents = remember { com.nirvor.app.games.carrom.CarromEvents.of(context) }
     val gifts = (if (hub.dailyReady()) 1 else 0) + (if (hub.freeSpin()) 1 else 0) + (if (hub.freeBoxIn() == 0L) 1 else 0)
-    val passReady = Hub.TIERS.indices.count { hub.tierReady(it, false) || hub.tierReady(it, true) }
+    val passReady = com.nirvor.app.games.carrom.PrimePass.TIERS.indices.count { primePass.isReady(it, false) || primePass.isReady(it, true) }
+    val eventsReady = carromEvents.activeChallenges().count { carromEvents.isDone(it) && !carromEvents.isClaimed(it) }
     val mythicsReady = remember(d.shards, d.owned) {
         Stores.of(game).count { it.boxOnly && !profile.owns(it) && profile.shardCount(it.id) >= it.shardsNeed }
     }
@@ -103,9 +135,9 @@ internal fun CarromHome(
             listOf(
                 "🏠" to "হোম",
                 "👥" to "বন্ধু",
-                "🎒" to "ব্যাগ" + if (mythicsReady > 0) " ${bnNum(mythicsReady)}" else "",
-                "🏆" to "ইভেন্ট" + if (gifts + passReady > 0) " ${bnNum(gifts + passReady)}" else "",
-                "🛒" to "শপ",
+                "🎒" to "ব্যাগ",
+                "🏆" to "ইভেন্ট" + if (eventsReady > 0) " ${bnNum(eventsReady)}" else "",
+                "🛒" to "শপ" + if (mythicsReady > 0) " ${bnNum(mythicsReady)}" else "",
             ),
             tab,
             Color(game.colorB),
@@ -113,35 +145,53 @@ internal fun CarromHome(
 
         when (tab) {
             0 -> {
-                // ── Top Quick Actions (Free Rewards, Lucky Shot, Leaderboard) ──
+                // ── Top Quick Actions (Each opens its own dedicated page) ──
                 TopQuickRow(
-                    gifts = gifts,
+                    dailyReady = hub.dailyReady(),
                     luckyReady = hub.luckyShotReady(),
-                    onFreeRewards = { tab = 3 },
-                    onLuckyShot = { showLuckyShot = true },
-                    onLeaderboard = { showLeaderboard = true },
+                    onFreeRewards = { subPage = CarromSubPage.FreeRewards },
+                    onLuckyShot = { subPage = CarromSubPage.LuckyShot },
+                    onLeaderboard = { subPage = CarromSubPage.Leaderboard },
                 )
 
-                // ── Collect Rewards Banner ──
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.r))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFFFDE047), Color(0xFFF59E0B))))
-                        .border(1.5.r, Color(0xFFD97706), RoundedCornerShape(20.r))
-                        .clickable { tab = 3 }
-                        .padding(horizontal = 20.r, vertical = 16.r),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    RText("🛡️", 28, FontWeight.Normal, C.Ink)
-                    Spacer(Modifier.width(12.r))
-                    RText(
-                        if (passReady > 0) "পুরস্কার নিন (${bnNum(passReady)}টি রেডি)" else "ইভেন্ট পাস ও ফ্রি পুরস্কার",
-                        20,
-                        FontWeight.Bold,
-                        Color(0xFF451A03),
-                    )
+                // ── Two Separate Buttons: Prime Pass (30d) & Weekly Events (7d) ──
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(18.r))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFFDE047), Color(0xFFF59E0B))))
+                            .border(1.5.r, Color(0xFFD97706), RoundedCornerShape(18.r))
+                            .clickable { subPage = CarromSubPage.PrimePass }
+                            .padding(horizontal = 12.r, vertical = 14.r),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        RText("👑", 24, FontWeight.Normal, C.Ink)
+                        Spacer(Modifier.width(8.r))
+                        Column {
+                            RText("প্রাইম পাস" + if (passReady > 0) " (${bnNum(passReady)})" else "", 16, FontWeight.Bold, Color(0xFF451A03))
+                            RText("${bnNum(primePass.daysLeftInSeason())} দিন · ৫০ টায়ার", 12, FontWeight.SemiBold, Color(0xFF78350F))
+                        }
+                    }
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(18.r))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7))))
+                            .border(1.5.r, Color(0xFF0369A1), RoundedCornerShape(18.r))
+                            .clickable { tab = 3 }
+                            .padding(horizontal = 12.r, vertical = 14.r),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        RText("🏆", 24, FontWeight.Normal, Color.White)
+                        Spacer(Modifier.width(8.r))
+                        Column {
+                            RText("সাপ্তাহিক ইভেন্ট" + if (eventsReady > 0) " (${bnNum(eventsReady)})" else "", 16, FontWeight.Bold, Color.White)
+                            RText("${bnNum(carromEvents.daysLeftInWeek())} দিন · ৫ চ্যালেঞ্জ", 12, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f))
+                        }
+                    }
                 }
 
                 // ── 5 Carrom Game Modes (Large Nirvor Cards) ──
@@ -152,26 +202,23 @@ internal fun CarromHome(
                         ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { pickMode = CarromMode.DiscPool }
                         ModeRow(CarromMode.Classic, Color(0xFF16A34A), Color(0xFF15803D), hasQueen = true) { pickMode = CarromMode.Classic }
                         ModeRow(CarromMode.Freestyle, Color(0xFFF59E0B), Color(0xFFD97706), points = true) { pickMode = CarromMode.Freestyle }
-                        ModeRow(CarromMode.Champions, Color(0xFF0284C7), Color(0xFF0369A1), badge = "🏆") { pickMode = CarromMode.Champions }
+                        ModeRow(CarromMode.Champions, Color(0xFF0284C7), Color(0xFF0369A1), badge = "🏆") { subPage = CarromSubPage.Tournament }
                         ModeRow(CarromMode.Challenge, Color(0xFF4F46E5), Color(0xFF3730A3), badge = "⚡") { pickMode = CarromMode.Challenge }
                     }
                 }
 
-                // ── Quick Shortcuts Grid (Spin, Box, Mythic, Bonus, Settings, Inbox) ──
+                // ── Quick Shortcuts Grid (Lucky Spin, Free Coin, Notifications, Settings) ──
                 GameCard {
                     RText("⚡ দ্রুত অপশন", 21, FontWeight.Bold, C.Ink)
                     Spacer(Modifier.height(12.r))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
-                        ShortcutTile("🎡", "লাকি স্পিন", if (hub.freeSpin()) 1 else 0, Modifier.weight(1f)) { tab = 3 }
-                        ShortcutTile("📦", "লাকি বক্স", if (hub.freeBoxIn() == 0L) 1 else 0, Modifier.weight(1f)) { tab = 3 }
-                        ShortcutTile("🧩", "মিথিক কার্ড", mythicsReady, Modifier.weight(1f)) { tab = 2 }
+                        ShortcutTile("🎡", "লাকি স্পিন", if (hub.freeSpin()) 1 else 0, Modifier.weight(1f)) { subPage = CarromSubPage.LuckySpin }
+                        ShortcutTile("🎬", "ফ্রি কয়েন", 0, Modifier.weight(1f)) {
+                            Toast.makeText(context, "⏳ শীঘ্রই আসছে!", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     Spacer(Modifier.height(10.r))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
-                        ShortcutTile("🎬", "ফ্রি কয়েন", 0, Modifier.weight(1f)) {
-                            profile.gift(15, 50, 0)
-                            Toast.makeText(context, "🪙 +৫০ কয়েন বোনাস!", Toast.LENGTH_SHORT).show()
-                        }
                         ShortcutTile("📩", "নোটিফিকেশন", gifts + passReady + mythicsReady, Modifier.weight(1f)) { showInbox = true }
                         ShortcutTile("⚙️", "সেটিংস", 0, Modifier.weight(1f)) { showSettings = true }
                     }
@@ -179,21 +226,23 @@ internal fun CarromHome(
             }
             1 -> FriendsTab(profile, onOnline = { onOnline(CarromMode.Classic) }) { onPlay(CarromMode.Classic, it) }
             2 -> GameInventory(profile)
-            3 -> {
-                RewardsTab(profile)
-                EventPass(profile, LocalDate.now().toEpochDay())
-            }
+            3 -> WeeklyEventsView(profile)
             else -> GameStore(profile)
         }
     }
 
     pickMode?.let { mode ->
+        val dynLevel = when {
+            d.level >= 5 -> BotLevel.Hard
+            d.level >= 3 -> BotLevel.Medium
+            else -> BotLevel.Easy
+        }
         ModeLaunchDialog(
             mode = mode,
             onDismiss = { pickMode = null },
-            onBot = { lvl ->
+            onAutoBot = {
                 pickMode = null
-                onPlay(mode, Rival.Bot(lvl))
+                onPlay(mode, Rival.Bot(dynLevel))
             },
             onLocal = {
                 pickMode = null
@@ -208,15 +257,14 @@ internal fun CarromHome(
 
     if (showSettings) CarromSettingsDialog(profile) { showSettings = false }
     if (showInbox) CarromInboxDialog(gifts, passReady, mythicsReady) { showInbox = false }
-    if (showLeaderboard) LeaderboardDialog(profile, shownName) { showLeaderboard = false }
 }
 
 @Composable
-private fun TopQuickRow(gifts: Int, luckyReady: Boolean, onFreeRewards: () -> Unit, onLuckyShot: () -> Unit, onLeaderboard: () -> Unit) {
+private fun TopQuickRow(dailyReady: Boolean, luckyReady: Boolean, onFreeRewards: () -> Unit, onLuckyShot: () -> Unit, onLeaderboard: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
-        QuickTile("🎁", "ফ্রি পুরস্কার", if (gifts > 0) "নিন!" else "চেক", gifts, Modifier.weight(1f), onFreeRewards)
+        QuickTile("🎁", "ফ্রি পুরস্কার", if (dailyReady) "নিন!" else "চেক", if (dailyReady) 1 else 0, Modifier.weight(1f), onFreeRewards)
         QuickTile("🎯", "লাকি শট", if (luckyReady) "রেডি! ১ শট" else "কাল আবার", if (luckyReady) 1 else 0, Modifier.weight(1f), onLuckyShot)
-        QuickTile("📊", "লিডারবোর্ড", "৫দিন বাকি", 0, Modifier.weight(1f), onLeaderboard)
+        QuickTile("📊", "লিডারবোর্ড", "সাপ্তাহিক", 0, Modifier.weight(1f), onLeaderboard)
     }
 }
 
@@ -350,7 +398,7 @@ private fun FriendsTab(profile: GameProfile, onOnline: () -> Unit, onPlay: (Riva
 private fun ModeLaunchDialog(
     mode: CarromMode,
     onDismiss: () -> Unit,
-    onBot: (BotLevel) -> Unit,
+    onAutoBot: () -> Unit,
     onLocal: () -> Unit,
     onOnline: () -> Unit,
 ) {
@@ -362,23 +410,8 @@ private fun ModeLaunchDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
                 RText(mode.sub, 16, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
                 Spacer(Modifier.height(4.r))
-                BotLevel.entries.forEach { lvl ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.r))
-                            .background(C.CalBg)
-                            .clickable { onBot(lvl) }
-                            .padding(14.r),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RText(lvl.emoji, 24, FontWeight.Normal, C.Ink)
-                        Spacer(Modifier.width(12.r))
-                        RText("বট (${lvl.bn})", 19, FontWeight.SemiBold, C.Ink, Modifier.weight(1f))
-                        RText("🪙 ${bnNum(lvl.coins)}", 16, FontWeight.Bold, Color(0xFFB45309))
-                    }
-                }
-                RoundButton("🌐 অনলাইন খেলুন", TGreen, Modifier.fillMaxWidth(), onClick = onOnline)
+                RoundButton("🚀 অনলাইন ম্যাচ", TGreen, Modifier.fillMaxWidth(), onClick = onOnline)
+                RoundButton("🤖 দ্রুত খেলা (বট)", Color(0xFFD97706), Modifier.fillMaxWidth(), onClick = onAutoBot)
                 RoundButton("👥 এক ফোনে দুজন", Color(0xFF2563EB), Modifier.fillMaxWidth(), onClick = onLocal)
             }
         },
@@ -440,40 +473,69 @@ private fun CarromInboxDialog(gifts: Int, passReady: Int, mythicsReady: Int, onD
 }
 
 @Composable
-private fun LeaderboardDialog(profile: GameProfile, shownName: String, onDismiss: () -> Unit) {
+private fun LeaderboardPage(profile: GameProfile, shownName: String, onBack: () -> Unit) {
+    val context = LocalContext.current
     val d = profile.data
-    val board = remember(d.wins, d.captured) {
-        listOf(
-            "তানভীর" to 42,
-            "রাফি" to 31,
-            "নুসরাত" to 24,
-            shownName to d.wins,
-            "সাকিব" to 12,
-        ).sortedByDescending { it.second }
+    var remote by remember { mutableStateOf<List<com.nirvor.app.games.net.Online.LeaderboardRow>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(profile.game) {
+        remote = com.nirvor.app.games.net.Online.fetchLeaderboard(context, profile.game)
+        loading = false
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = C.Sheet,
-        title = { RText("📊 সাপ্তাহিক লিডারবোর্ড", 22, FontWeight.Bold, C.Ink) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
-                board.forEachIndexed { idx, (n, w) ->
-                    val me = n == shownName
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.r))
-                            .background(if (me) Color(0xFFFEF3C7) else C.CalBg)
-                            .padding(horizontal = 14.r, vertical = 10.r),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RText("#${bnNum(idx + 1)}", 18, FontWeight.Bold, Color(0xFFB45309), Modifier.width(40.r))
-                        RText(n, 18, FontWeight.SemiBold, C.Ink, Modifier.weight(1f))
-                        RText("${bnNum(w)} জয়", 17, FontWeight.Bold, TGreen)
+
+    val rows = remember(remote, d.wins, d.rp, shownName) {
+        if (remote.isNotEmpty()) {
+            remote.map { Triple(it.avatar + " " + it.nick, it.rp, it.wins) }
+        } else {
+            listOf(
+                Triple("🦁 তানভীর", 480, 42),
+                Triple("😎 রাফি", 320, 31),
+                Triple("🦅 নুসরাত", 250, 24),
+                Triple(profile.player.avatarItem.emoji + " " + shownName, d.rp, d.wins),
+                Triple("🐯 সাকিব", 160, 12),
+                Triple("🙂 মিম", 120, 9),
+                Triple("🐺 জয়", 95, 5),
+            ).sortedWith(compareByDescending<Triple<String, Int, Int>> { it.second }.thenByDescending { it.third })
+        }
+    }
+
+    ToolScaffold("📊 সাপ্তাহিক লিডারবোর্ড", "গ্লোবাল র‍্যাংক ও স্কোর", onBack) {
+        GameCard {
+            RText("আপনার র‍্যাংক ও অবস্থান", 20, FontWeight.Bold, C.Ink)
+            Spacer(Modifier.height(6.r))
+            val rk = d.rank
+            RText("${rk.emoji} ${rk.bn} · ${bnNum(d.rp)} RP · মোট জয় ${bnNum(d.wins)} · স্ট্রিক ${bnNum(d.bestStreak)}", 16, FontWeight.SemiBold, Color(rk.color), maxLines = 2)
+        }
+        GameCard {
+            RText(if (remote.isNotEmpty()) "🌐 গ্লোবাল র‍্যাংকিং (Top ${bnNum(rows.size)})" else "🏆 র‍্যাংকিং তালিকা", 20, FontWeight.Bold, C.Ink)
+            Spacer(Modifier.height(10.r))
+            if (loading) {
+                RText("লোড হচ্ছে…", 16, FontWeight.Medium, C.Hint)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.r)) {
+                    rows.forEachIndexed { idx, (n, rp, w) ->
+                        val me = n.endsWith(" $shownName")
+                        val tier = com.nirvor.app.games.RankTier.of(rp)
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.r))
+                                .background(if (me) Color(0xFFFEF3C7) else C.CalBg)
+                                .border(1.r, if (me) Color(0xFFF59E0B) else Color.Transparent, RoundedCornerShape(14.r))
+                                .padding(horizontal = 14.r, vertical = 12.r),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RText("#${bnNum(idx + 1)}", 18, FontWeight.Bold, Color(0xFFB45309), Modifier.width(42.r))
+                            Column(Modifier.weight(1f)) {
+                                RText(n + if (me) " (আপনি)" else "", 17, FontWeight.SemiBold, C.Ink)
+                                RText("${tier.emoji} ${tier.bn} · ${bnNum(rp)} RP", 13, FontWeight.Medium, Color(tier.color))
+                            }
+                            RText("${bnNum(w)} জয়", 16, FontWeight.Bold, TGreen)
+                        }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { RText("বন্ধ", 18, FontWeight.Bold, TGreen) } },
-    )
+        }
+    }
 }

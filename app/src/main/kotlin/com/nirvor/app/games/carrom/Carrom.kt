@@ -15,15 +15,15 @@ import kotlin.random.Random
  */
 object Carrom {
     const val SIZE = 740.0
-    const val COIN = 18.6
-    const val STRIKER = 23.6
-    const val POCKET = 27.8
+    const val COIN = 22.5
+    const val STRIKER = 28.5
+    const val POCKET = 33.0
     const val COINS = 19
     const val QUEEN = 18
     const val STRIKER_AT = 19
     const val BASE_FROM_EDGE = 120.0
-    const val BASE_MIN = 138
-    const val BASE_MAX = 602
+    const val BASE_MIN = 146
+    const val BASE_MAX = 594
     const val MAX_SPEED = 2700.0
 
     fun radius(i: Int) = if (i == STRIKER_AT) STRIKER else COIN

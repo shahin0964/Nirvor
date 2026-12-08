@@ -153,21 +153,21 @@ private fun HubCard(game: GameId, profile: GameProfile, featured: Boolean, onOpe
     val d = profile.data
     val hub = profile.hub
     val gifts = (if (hub.dailyReady()) 1 else 0) + (if (hub.freeSpin()) 1 else 0) + (if (hub.freeBoxIn() == 0L) 1 else 0)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.r)).background(gameBrush(game)).clickable(onClick = onOpen).padding(20.r)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.r)).background(gameBrush(game)).clickable(onClick = onOpen).padding(18.r)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(80.r).clip(RoundedCornerShape(24.r)).background(Color.White.copy(alpha = 0.22f)),
+                Modifier.size(72.r).clip(RoundedCornerShape(20.r)).background(Color.White.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center,
-            ) { RText(game.emoji, 40, FontWeight.Normal, Color.White, Modifier.bob(3f)) }
-            Spacer(Modifier.width(16.r))
+            ) { RText(game.emoji, 36, FontWeight.Normal, Color.White, Modifier.bob(3f)) }
+            Spacer(Modifier.width(14.r))
             Column(Modifier.weight(1f)) {
-                RText(game.title, 27, FontWeight.Bold, Color.White)
-                Spacer(Modifier.height(3.r))
-                RText(game.sub, 16, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
+                RText(game.title, 24, FontWeight.Bold, Color.White)
+                Spacer(Modifier.height(2.r))
+                RText(game.sub, 15, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
             }
             if (gifts > 0) GlassPill("🎁 ${bnNum(gifts)}")
         }
-        Spacer(Modifier.height(14.r))
+        Spacer(Modifier.height(12.r))
         Row(horizontalArrangement = Arrangement.spacedBy(8.r)) {
             GlassPill("⭐ ${bnNum(d.level)}")
             GlassPill("🪙 ${bnNum(d.coins)}")
@@ -317,22 +317,28 @@ internal fun GlassPill(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun ProfileHeader(game: GameId, profile: GameProfile, name: String) {
     val d = profile.data
+    val context = LocalContext.current
+    val hasPrime = game == GameId.Carrom && com.nirvor.app.games.carrom.PrimePass.of(context).hasPrime
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.r)).background(gameBrush(game)).padding(22.r),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.r)).background(gameBrush(game)).padding(18.r),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FramedAvatar(profile.player, 92, profile.hub)
-            Spacer(Modifier.width(18.r))
+            FramedAvatar(profile.player, 82, profile.hub)
+            Spacer(Modifier.width(16.r))
             Column(Modifier.weight(1f)) {
-                RText(name.ifBlank { "খেলোয়াড়" }, 26, FontWeight.Bold, Color.White)
-                Spacer(Modifier.height(8.r))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.r)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.r)) {
+                    RText(name.ifBlank { "খেলোয়াড়" }, 24, FontWeight.Bold, Color.White)
+                    if (hasPrime) GlassPill("👑 Prime")
+                }
+                Spacer(Modifier.height(6.r))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.r)) {
                     GlassPill("🪙 ${bnNum(d.coins)}")
                     GlassPill("💎 ${bnNum(d.gems)}")
+                    GlassPill("${d.rank.emoji} ${d.rank.bn}")
                 }
             }
         }
-        Spacer(Modifier.height(16.r))
+        Spacer(Modifier.height(12.r))
         XpBar(d)
     }
 }

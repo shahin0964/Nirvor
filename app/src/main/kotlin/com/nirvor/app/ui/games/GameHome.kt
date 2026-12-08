@@ -70,7 +70,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
         val exit = { rival = null }
         when (game) {
             GameId.SholoGuti -> SholoGutiScreen(profile, shown, r, exit)
-            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, exit)
+            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, onExit = exit)
             GameId.KolomFight -> KolomScreen(profile, shown, r, exit)
             GameId.BaghBondi -> BaghScreen(profile, shown, r, exit)
             GameId.DagTana -> DagScreen(profile, shown, r, exit)

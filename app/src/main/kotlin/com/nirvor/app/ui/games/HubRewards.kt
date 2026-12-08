@@ -78,7 +78,7 @@ internal fun RewardsTab(profile: GameProfile) {
 }
 
 @Composable
-private fun DailyCard(profile: GameProfile) {
+internal fun DailyCard(profile: GameProfile) {
     val context = LocalContext.current
     val hub = profile.hub
     val ready = hub.dailyReady()
@@ -120,7 +120,7 @@ private fun DailyCard(profile: GameProfile) {
 }
 
 @Composable
-private fun LuckySpin(profile: GameProfile, onPrize: (Prize) -> Unit) {
+internal fun LuckySpin(profile: GameProfile, onPrize: (Prize) -> Unit) {
     val context = LocalContext.current
     val hub = profile.hub
     val scope = rememberCoroutineScope()
@@ -199,7 +199,7 @@ private fun LuckySpin(profile: GameProfile, onPrize: (Prize) -> Unit) {
 }
 
 @Composable
-private fun LuckyBoxes(profile: GameProfile, onOpen: (List<Prize>) -> Unit) {
+internal fun LuckyBoxes(profile: GameProfile, onOpen: (List<Prize>) -> Unit) {
     val context = LocalContext.current
     val hub = profile.hub
     var wait by remember { mutableLongStateOf(hub.freeBoxIn()) }
@@ -261,7 +261,7 @@ private fun clock(ms: Long): String {
 }
 
 @Composable
-private fun MythicBoxProgress(profile: GameProfile) {
+internal fun MythicBoxProgress(profile: GameProfile) {
     val context = LocalContext.current
     val game = profile.game
     val d = profile.data
@@ -269,9 +269,10 @@ private fun MythicBoxProgress(profile: GameProfile) {
         com.nirvor.app.games.Stores.of(game).filter { it.boxOnly && !profile.owns(it) }
     }
     if (mythics.isEmpty()) return
+    var preview by remember { mutableStateOf<com.nirvor.app.games.StoreItem?>(null) }
     GameCard {
         RText("🧩 মিথিক সংগ্রহ (লাকি বক্স)", 20, FontWeight.Bold, C.Ink)
-        RText("বক্স খুলে পয়েন্ট জমান। প্রতিটি মিথিক আইটেমের পয়েন্ট পূর্ণ হলেই ক্লেইম করে ইনভেন্টরিতে নিন!", 14, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
+        RText("বক্স খুলে পয়েন্ট জমান। চাপলে বড় করে প্রিভিউ দেখতে পারবেন!", 14, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
         Spacer(Modifier.height(10.r))
         mythics.forEach { item ->
             val have = profile.shardCount(item.id)
@@ -283,6 +284,7 @@ private fun MythicBoxProgress(profile: GameProfile) {
                     .clip(RoundedCornerShape(14.r))
                     .background(if (ready) Color(0xFFFFFBEB) else C.CalBg)
                     .border(1.r, if (ready) Color(0xFFF59E0B) else Color.Transparent, RoundedCornerShape(14.r))
+                    .clickable { preview = item }
                     .padding(10.r),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -293,7 +295,7 @@ private fun MythicBoxProgress(profile: GameProfile) {
                 Spacer(Modifier.width(10.r))
                 Column(Modifier.weight(1f)) {
                     RText(item.name, 16, FontWeight.Bold, C.Ink)
-                    RText("🧩 ${bnNum(have)} / ${bnNum(item.shardsNeed)} পয়েন্ট", 13, FontWeight.SemiBold, if (ready) Color(0xFFB45309) else C.StatLabelBn)
+                    RText("🧩 ${bnNum(have)} / ${bnNum(item.shardsNeed)} পয়েন্ট · 👁️ প্রিভিউ", 13, FontWeight.SemiBold, if (ready) Color(0xFFB45309) else C.StatLabelBn)
                 }
                 if (ready) {
                     SmallButton("✨ ক্লেইম", Color(0xFFD97706), true) {
@@ -304,6 +306,36 @@ private fun MythicBoxProgress(profile: GameProfile) {
                 }
             }
         }
+    }
+    preview?.let { item ->
+        AlertDialog(
+            onDismissRequest = { preview = null },
+            containerColor = Color(0xFF1B1430),
+            title = { RText(item.name, 24, FontWeight.Bold, Color.White) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(240.r)
+                            .clip(RoundedCornerShape(22.r))
+                            .background(Brush.verticalGradient(listOf(Color(item.rarity.a).copy(alpha = 0.55f), Color(item.rarity.b)))),
+                        contentAlignment = Alignment.Center,
+                    ) { SkinPreview(item, game, Modifier.fillMaxWidth().height(240.r)) }
+                    Spacer(Modifier.height(10.r))
+                    RText(
+                        "📦 শুধু লাকি বক্স · 🧩 ${bnNum(profile.shardCount(item.id))} / ${bnNum(item.shardsNeed)} পয়েন্ট",
+                        15,
+                        FontWeight.Bold,
+                        Color(0xFFFDE047),
+                        align = TextAlign.Center,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { preview = null }) { RText("বন্ধ", 18, FontWeight.Bold, Color.White) }
+            },
+        )
     }
 }
 

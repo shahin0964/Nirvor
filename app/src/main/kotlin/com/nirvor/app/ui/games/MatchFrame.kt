@@ -1,7 +1,16 @@
 package com.nirvor.app.ui.games
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +23,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,10 +37,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +56,7 @@ import com.nirvor.app.games.MatchEnd
 import com.nirvor.app.games.Outcome
 import com.nirvor.app.games.Reward
 import com.nirvor.app.games.Slot
+import com.nirvor.app.games.net.Online
 import com.nirvor.app.games.net.Session
 import com.nirvor.app.islamic.bnNum
 import com.nirvor.app.ui.PageHeader
@@ -50,6 +65,8 @@ import com.nirvor.app.ui.r
 import com.nirvor.app.ui.theme.C
 import com.nirvor.app.ui.tools.TGreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 /** Who the match is against. */
 sealed interface Rival {
@@ -105,9 +122,15 @@ internal fun MatchFrame(
     buttons: @Composable RowScope.() -> Unit = {},
     board: @Composable (Modifier) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val me = rival.me
     var leaving by remember(round) { mutableStateOf(false) }
     var reward by remember(round) { mutableStateOf<Reward?>(null) }
+    var showChat by remember { mutableStateOf(false) }
+    var myBubble by remember { mutableStateOf("") }
+    var oppBubble by remember { mutableStateOf("") }
+    var chatInput by remember { mutableStateOf("") }
     val turnSeconds = remember(profile.game, profile.data.itemStats, profile.data.equipped) {
         when (profile.game) {
             GameId.Carrom -> 25 + profile.equippedStats(Slot.Striker).time * 5
@@ -154,6 +177,41 @@ internal fun MatchFrame(
         }
     }
 
+    LaunchedEffect(myBubble) {
+        if (myBubble.isNotEmpty()) {
+            delay(3200)
+            myBubble = ""
+        }
+    }
+    LaunchedEffect(oppBubble) {
+        if (oppBubble.isNotEmpty()) {
+            delay(3200)
+            oppBubble = ""
+        }
+    }
+    if (session != null) {
+        val incomingChat by session.rivalChat.collectAsState()
+        LaunchedEffect(incomingChat) {
+            incomingChat?.first?.let { oppBubble = it }
+        }
+    }
+
+    fun sendQuick(msg: String) {
+        val clean = msg.trim().take(60)
+        if (clean.isEmpty()) return
+        myBubble = clean
+        showChat = false
+        chatInput = ""
+        if (session != null) {
+            scope.launch { session.sendChat(clean) }
+        } else if (bot != null) {
+            scope.launch {
+                delay(900)
+                if (oppBubble.isEmpty()) oppBubble = listOf("😎", "👏", "🔥", "দারুণ!", "ভালো শট!").random()
+            }
+        }
+    }
+
     LaunchedEffect(round, result) {
         val r = result ?: return@LaunchedEffect
         if (!counted) {
@@ -162,6 +220,7 @@ internal fun MatchFrame(
             val outcome = if (r.winner == 0) Outcome.Draw else if (r.winner == me) Outcome.Win else Outcome.Loss
             sound.play(if (outcome == Outcome.Loss) GameSound.S.Lose else GameSound.S.Win)
             reward = profile.finish(outcome, bot, score, turns < minTurns)
+            launch { Online.pushScore(context, profile) }
         }
     }
 
@@ -177,28 +236,48 @@ internal fun MatchFrame(
         val (emoji, label) = seat(p)
         val active = result == null && turn == p
         val steady = session?.steady?.collectAsState()?.value ?: true
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.r))
-                .background(if (active) TGreen.copy(alpha = 0.16f) else Color.White)
-                .padding(horizontal = 18.r, vertical = 11.r),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RText(emoji, 30, FontWeight.Normal, C.Ink)
-            Spacer(Modifier.width(12.r))
-            RText(label, 20, FontWeight.SemiBold, C.Ink, Modifier.weight(1f))
-            val extra = when {
-                !active -> ""
-                session != null && !steady -> "📶 সংযোগ…"
-                session != null -> "⏱ ${bnNum(clock)}"
-                bot != null && p != me -> "ভাবছে…"
-                else -> "চাল দিন"
+        val bubble = if (p == me) myBubble else oppBubble
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.r))
+                    .background(if (active) TGreen.copy(alpha = 0.16f) else Color.White)
+                    .padding(horizontal = 18.r, vertical = 11.r),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RText(emoji, 30, FontWeight.Normal, C.Ink)
+                Spacer(Modifier.width(12.r))
+                Column(Modifier.weight(1f)) {
+                    RText(label, 20, FontWeight.SemiBold, C.Ink)
+                    if (p == me) {
+                        val rk = profile.data.rank
+                        RText("${rk.emoji} ${rk.bn} · ${bnNum(profile.data.rp)} RP", 12, FontWeight.SemiBold, Color(rk.color))
+                    }
+                }
+                val extra = when {
+                    !active -> ""
+                    session != null && !steady -> "📶 সংযোগ…"
+                    session != null -> "⏱ ${bnNum(clock)}"
+                    bot != null && p != me -> "ভাবছে…"
+                    else -> "চাল দিন"
+                }
+                if (extra.isNotEmpty()) {
+                    RText(extra, 16, FontWeight.Medium, if (session != null && clock < 15) C.Danger else C.Hint, Modifier.padding(end = 14.r))
+                }
+                RText(badge(p), 20, FontWeight.Bold, C.Ink)
             }
-            if (extra.isNotEmpty()) {
-                RText(extra, 16, FontWeight.Medium, if (session != null && clock < 15) C.Danger else C.Hint, Modifier.padding(end = 14.r))
+            if (bubble.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .padding(top = 4.r, start = 16.r)
+                        .clip(RoundedCornerShape(14.r))
+                        .background(Color(0xFF1E1B4B))
+                        .padding(horizontal = 12.r, vertical = 6.r),
+                ) {
+                    RText("💬 $bubble", 15, FontWeight.SemiBold, Color.White)
+                }
             }
-            RText(badge(p), 20, FontWeight.Bold, C.Ink)
         }
     }
 
@@ -219,8 +298,41 @@ internal fun MatchFrame(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 buttons()
+                SmallButton("💬", Color(profile.game.colorB)) { showChat = !showChat }
                 SmallButton(if (profile.player.sound) "🔊" else "🔇", Color(profile.game.colorB)) { profile.player.switchSound() }
                 SmallButton(if (profile.player.tilt) "🧊" else "⬜", Color(profile.game.colorB)) { profile.player.switchTilt() }
+            }
+            if (showChat) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.r)
+                        .clip(RoundedCornerShape(16.r))
+                        .background(Color.White)
+                        .border(1.r, C.TodayBorder, RoundedCornerShape(16.r))
+                        .padding(10.r),
+                    verticalArrangement = Arrangement.spacedBy(8.r),
+                ) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.r)) {
+                        listOf("😎", "🔥", "👏", "😂", "😮", "👍", "দারুণ শট!", "শুভকামনা!", "ভালো খেলেছ").forEach { item ->
+                            RText(
+                                item,
+                                16,
+                                FontWeight.SemiBold,
+                                C.Ink,
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(C.CalBg)
+                                    .clickable { sendQuick(item) }
+                                    .padding(horizontal = 12.r, vertical = 6.r),
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.r)) {
+                        OutlinedTextField(chatInput, { chatInput = it.take(60) }, Modifier.weight(1f), singleLine = true, placeholder = { RText("ছোট মেসেজ লিখুন…", 14, FontWeight.Normal, C.Hint) })
+                        SmallButton("পাঠান", TGreen, chatInput.isNotBlank()) { sendQuick(chatInput) }
+                    }
+                }
             }
             Spacer(Modifier.height(6.r))
         }
@@ -243,6 +355,8 @@ internal fun MatchFrame(
     }
 
     result?.let { end ->
+        val won = end.winner == me || !counted
+        if (won) VictoryConfettiOverlay()
         val title = when {
             end.winner == 0 -> "🤝 ড্র"
             !counted -> "🏆 খেলোয়াড় ${bnNum(end.winner)} জিতেছে"
@@ -275,5 +389,24 @@ internal fun MatchFrame(
             },
             dismissButton = { if (session == null) TextButton(onClick = onExit) { RText("বের হন", 19, FontWeight.Medium, C.Hint) } },
         )
+    }
+}
+
+@Composable
+private fun VictoryConfettiOverlay() {
+    val t by rememberInfiniteTransition(label = "victory").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "confetti",
+    )
+    val pieces = remember {
+        val r = Random(99)
+        val palette = listOf(Color(0xFFFDE047), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFF43F5E), Color(0xFFA855F7))
+        List(44) { Triple(r.nextFloat(), r.nextFloat(), palette[it % palette.size]) to (0.6f + r.nextFloat() * 0.9f) }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        pieces.forEach { (base, speed) ->
+            val x = base.first * size.width
+            val y = ((base.second + t * speed) % 1f) * size.height
+            drawRect(base.third, Offset(x, y), Size(14f, 22f))
+        }
     }
 }

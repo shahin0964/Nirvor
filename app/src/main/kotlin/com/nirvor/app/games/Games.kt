@@ -24,7 +24,7 @@ enum class BotLevel(val bn: String, val emoji: String, val xp: Int, val coins: I
 
 enum class Slot(val title: String) {
     Striker("স্ট্রাইকার"), Piece("গুটি"), Pen("কলম"), Line("দাগের ধরন"), Trail("ট্রেইল"), Pocket("পকেট ইফেক্ট"), Fx("ইফেক্ট"),
-    Board("বোর্ড"), Avatar("অ্যাভাটার"), Power("পাওয়ার"), Exchange("জেম → কয়েন");
+    Board("বোর্ড"), TableBg("টেবিল ব্যাকগ্রাউন্ড"), Aim("নিশানা গাইড"), Avatar("অ্যাভাটার"), Power("পাওয়ার"), Exchange("জেম → কয়েন");
 
     /** What this slot is called in [game]'s store. */
     fun titleIn(game: GameId): String = when {
@@ -232,6 +232,18 @@ object Stores {
         StoreItem("cb_night", Slot.Board, "মিডনাইট", price = 900, level = 3, colors = listOf(0xFF28324F, 0xFF0B0F1D, 0xFF9DB7FF), rarity = E),
         StoreItem("cb_rose", Slot.Board, "রোজউড", price = 25, gems = true, level = 2, colors = listOf(0xFFE7B690, 0xFF4A0F17, 0xFF6B1420), rarity = E),
         StoreItem("cb_royal", Slot.Board, "রাজকীয়", price = 60, gems = true, level = 5, colors = listOf(0xFFFFECB3, 0xFF7A0C2E, 0xFFB8860B), rarity = L),
+
+        StoreItem("tg_classic", Slot.TableBg, "সাধারণ হালকা", colors = listOf(0xFFF6F7FB, 0xFFE5E7EB), style = "solid"),
+        StoreItem("tg_wood", Slot.TableBg, "মেহগনি কাঠ", price = 300, colors = listOf(0xFF5A1D10, 0xFF2B0E07), style = "wood", rarity = R),
+        StoreItem("tg_velvet", Slot.TableBg, "সবুজ মখমল", price = 500, level = 2, colors = listOf(0xFF064E3B, 0xFF022C22), style = "velvet", rarity = E),
+        StoreItem("tg_night", Slot.TableBg, "রাতের আকাশ", price = 25, gems = true, level = 3, colors = listOf(0xFF1E1B4B, 0xFF090D16), style = "night", rarity = M),
+        StoreItem("tg_royal", Slot.TableBg, "সোনালি অ্যারেনা", price = 50, gems = true, level = 4, colors = listOf(0xFF78350F, 0xFF291404), style = "gold", rarity = L),
+
+        StoreItem("am_classic", Slot.Aim, "ক্ল্যাসিক গাইড", colors = listOf(0xFF22C55E, 0xFFEF4444), style = "classic"),
+        StoreItem("am_cyan", Slot.Aim, "আকাশি লেজার", price = 250, colors = listOf(0xFF38BDF8, 0xFF2563EB), style = "laser", rarity = R),
+        StoreItem("am_neon", Slot.Aim, "নিয়ন গ্লো", price = 450, level = 2, colors = listOf(0xFF4ADE80, 0xFFA855F7), style = "neon", rarity = E),
+        StoreItem("am_gold", Slot.Aim, "সোনার রশ্মি", price = 20, gems = true, level = 3, colors = listOf(0xFFFDE047, 0xFFD97706), style = "gold", rarity = M),
+        StoreItem("am_crimson", Slot.Aim, "ফিনিক্স লেজার", price = 35, gems = true, level = 4, colors = listOf(0xFFF43F5E, 0xFFFACC15), style = "laser", rarity = L),
     ) + carromAvatars + flickPowers + exchange
 
     // ---------------------------------------------------------------- ১৬ গুটি

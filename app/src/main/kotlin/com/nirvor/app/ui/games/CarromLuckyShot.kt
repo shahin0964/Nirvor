@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -48,12 +50,12 @@ import com.nirvor.app.games.carrom.Shot
 import com.nirvor.app.games.carrom.Sound
 import com.nirvor.app.games.carrom.Table
 import com.nirvor.app.islamic.bnNum
+import com.nirvor.app.ui.PageHeader
 import com.nirvor.app.ui.RText
 import com.nirvor.app.ui.r
 import com.nirvor.app.ui.theme.C
 import com.nirvor.app.ui.tools.RoundButton
 import com.nirvor.app.ui.tools.TGreen
-import com.nirvor.app.ui.tools.ToolScaffold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -184,50 +186,49 @@ internal fun CarromLuckyShotScreen(profile: GameProfile, onBack: () -> Unit) {
         }
     }
 
-    ToolScaffold("🎯 লাকি শট", "দিনে ১টা শট · ১টাই সুযোগ!", onBack) {
+    Column(Modifier.fillMaxSize().background(C.Sheet)) {
+        PageHeader("🎯 লাকি শট", "দিনে ১টা শট · ১টাই সুযোগ!", onBack = onBack)
         if (!readyAtOpen && resultTitle.isEmpty() && !busy) {
-            GameCard {
-                RText("⏳ আজকের লাকি শট শেষ!", 22, FontWeight.Bold, C.Ink)
-                Spacer(Modifier.height(6.r))
-                RText("প্রতিদিন একবারই ১টি শট খেলার সুযোগ থাকে। কাল আবার এসে খেলুন!", 16, FontWeight.Normal, C.StatLabelBn, maxLines = 3)
-                Spacer(Modifier.height(14.r))
-                RoundButton("ফিরে যান", Color(profile.game.colorB), Modifier.fillMaxWidth(), onClick = onBack)
+            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(18.r)) {
+                GameCard {
+                    RText("⏳ আজকের লাকি শট শেষ!", 22, FontWeight.Bold, C.Ink)
+                    Spacer(Modifier.height(6.r))
+                    RText("প্রতিদিন একবারই ১টি শট খেলার সুযোগ থাকে। কাল আবার এসে খেলুন!", 16, FontWeight.Normal, C.StatLabelBn, maxLines = 3)
+                    Spacer(Modifier.height(14.r))
+                    RoundButton("ফিরে যান", Color(profile.game.colorB), Modifier.fillMaxWidth(), onClick = onBack)
+                }
             }
-            return@ToolScaffold
-        }
+        } else {
+            val board = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFF0D2A0, 0xFF5B3216, 0xFF3A2413)).map { Color(it) }
+            val coins = (profile.equipped(Slot.Piece)?.colors ?: listOf(0xFFF3E3C3, 0xFF2B2622)).map { Color(it) }
+            val strike = (profile.equipped(Slot.Striker)?.colors ?: listOf(0xFFFFF7E6, 0xFFC0392B)).map { Color(it) }
+            val strikerStyle = profile.equipped(Slot.Striker)?.style ?: "classic"
+            val tilt = profile.player.tilt
+            val lift = if (tilt) 0.24f else 0f
+            val canState by rememberUpdatedState(canShoot)
+            val shootState by rememberUpdatedState(::shoot)
 
-        // Reward Legend
-        GameCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                RText("🟢 কেন্দ্র: 💎১০ + 🧩১", 14, FontWeight.Bold, Color(0xFF15803D))
-                RText("🟡 মাঝ: 🪙৩০০", 14, FontWeight.Bold, Color(0xFFB45309))
-                RText("🔴 বাইরে: 🪙১৫০", 14, FontWeight.Bold, Color(0xFFB91C1C))
-            }
-        }
+            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 14.r, vertical = 6.r)) {
+                // Compact Reward Legend Bar
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.r))
+                        .background(Color.White)
+                        .padding(horizontal = 14.r, vertical = 10.r),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    RText("🟢 কেন্দ্র: 💎১০+🧩১", 15, FontWeight.Bold, Color(0xFF15803D))
+                    RText("🟡 মাঝ: 🪙৩০০", 15, FontWeight.Bold, Color(0xFFB45309))
+                    RText("🔴 বাইরে: 🪙১৫০", 15, FontWeight.Bold, Color(0xFFB91C1C))
+                }
 
-        // Real Carrom Board with Bullseye Target
-        val board = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFF0D2A0, 0xFF5B3216, 0xFF3A2413)).map { Color(it) }
-        val coins = (profile.equipped(Slot.Piece)?.colors ?: listOf(0xFFF3E3C3, 0xFF2B2622)).map { Color(it) }
-        val strike = (profile.equipped(Slot.Striker)?.colors ?: listOf(0xFFFFF7E6, 0xFFC0392B)).map { Color(it) }
-        val strikerStyle = profile.equipped(Slot.Striker)?.style ?: "classic"
-        val tilt = profile.player.tilt
-        val lift = if (tilt) 0.24f else 0f
-        val canState by rememberUpdatedState(canShoot)
-        val shootState by rememberUpdatedState(::shoot)
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.r))
-                .background(Color(0xFF2B0E07))
-                .padding(10.r),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Full-size Carrom Board (exact same size as normal game)
                 Canvas(
                     Modifier
                         .fillMaxWidth()
-                        .height(340.r)
+                        .weight(1f)
+                        .padding(vertical = 8.r)
                         .tableTilt(tilt)
                         .pointerInput(Unit) {
                             detectDragGestures(
@@ -242,6 +243,7 @@ internal fun CarromLuckyShotScreen(profile: GameProfile, onBack: () -> Unit) {
                         },
                 ) {
                     val g = CarromGeo(size, false)
+                    if (tilt) slabEdge(Offset(g.left, g.top), Size(g.side, g.side), 46 * g.k, board[1], 30 * g.k)
                     drawBoard(g, board, Color(0xFFF59E0B))
                     // Draw Bullseye Target Zones on board
                     val tc = g.at(targetX, targetY)
@@ -276,22 +278,40 @@ internal fun CarromLuckyShotScreen(profile: GameProfile, onBack: () -> Unit) {
                                         if (d < best) { best = d; hit = true }
                                     }
                                 }
+                                val maxAimDist = 125.0 + (strikerStats.aim.coerceIn(1, 10) - 1) * 70.0
+                                val reached = best <= maxAimDist
+                                val drawDist = min(best, maxAimDist)
                                 val from = g.at(x, y)
-                                val to = g.at(x + dx * best, y + dy * best)
+                                val to = g.at(x + dx * drawDist, y + dy * drawDist)
                                 val pwr = ((speed - 160) / (Carrom.MAX_SPEED - 160)).toFloat().coerceIn(0f, 1f)
                                 val col = lerp(Color(0xFF22C55E), Color(0xFFEF4444), pwr)
-                                drawLine(col, from, to, 4 * g.k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16 * g.k, 9 * g.k)))
-                                drawCircle(Color.White.copy(alpha = 0.85f), r.toFloat() * g.k, to, style = Stroke(2.5f * g.k))
-                                if (hit) {
-                                    val nx = table.x[Carrom.QUEEN] - (x + dx * best)
-                                    val ny = table.y[Carrom.QUEEN] - (y + dy * best)
-                                    val n = hypot(nx, ny).coerceAtLeast(1.0)
-                                    val aimLen = 55.0 * (0.45 + strikerStats.aim.coerceIn(1, 10) * 0.14)
-                                    drawLine(Color.White, g.at(table.x[Carrom.QUEEN], table.y[Carrom.QUEEN]), g.at(table.x[Carrom.QUEEN] + nx / n * aimLen, table.y[Carrom.QUEEN] + ny / n * aimLen), 3.5f * g.k)
+                                val tipAlpha = if (reached) 0.85f else 0.05f
+                                drawLine(col.copy(alpha = 0.16f), from, to, 10f * g.k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(col.copy(alpha = 0.95f), col.copy(alpha = tipAlpha)), from, to),
+                                    from, to, 4.2f * g.k, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10 * g.k, 11 * g.k)),
+                                )
+                                if (reached) {
+                                    drawCircle(col.copy(alpha = 0.25f), r.toFloat() * g.k, to)
+                                    drawCircle(Color.White.copy(alpha = 0.9f), r.toFloat() * g.k, to, style = Stroke(2.4f * g.k))
+                                    if (hit) {
+                                        val nx = table.x[Carrom.QUEEN] - (x + dx * best)
+                                        val ny = table.y[Carrom.QUEEN] - (y + dy * best)
+                                        val n = hypot(nx, ny).coerceAtLeast(1.0)
+                                        val aimLen = 45.0 + strikerStats.aim.coerceIn(1, 10) * 18.0
+                                        val cFrom = g.at(table.x[Carrom.QUEEN], table.y[Carrom.QUEEN])
+                                        val cTo = g.at(table.x[Carrom.QUEEN] + nx / n * aimLen, table.y[Carrom.QUEEN] + ny / n * aimLen)
+                                        drawLine(
+                                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.15f)), cFrom, cTo),
+                                            cFrom, cTo, 3.5f * g.k, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                        )
+                                    }
                                 }
-                                val back = g.at(x - dx * (30 + 70 * pwr), y - dy * (30 + 70 * pwr))
-                                drawLine(col.copy(alpha = 0.8f), from, back, 9 * g.k)
-                                drawCircle(col, 9 * g.k, back)
+                                val back = g.at(x - dx * (30 + 68 * pwr), y - dy * (30 + 68 * pwr))
+                                drawLine(col.copy(alpha = 0.85f), from, back, 8 * g.k, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawCircle(Color.White, 10 * g.k, back)
+                                drawCircle(col, 7.5f * g.k, back)
                             }
                             striker(g, at, strike, if (fits) 1f else 0.5f, lift, strikerStyle)
                         }
@@ -312,25 +332,24 @@ internal fun CarromLuckyShotScreen(profile: GameProfile, onBack: () -> Unit) {
                     }
                 }
 
-                Spacer(Modifier.height(6.r))
                 CarromStrikerSlider(
                     profile = profile,
                     value = strikerX.coerceIn(Carrom.BASE_MIN.toFloat(), Carrom.BASE_MAX.toFloat()),
                     enabled = canShoot,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.r),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.r, vertical = 4.r),
                 ) { v -> if (canShoot) strikerX = v }
+
+                RText(
+                    if (canShoot) "স্ট্রাইকার বসিয়ে লাল গুটিকে মেরে সবুজ/হলুদ/লাল বৃত্তে থামান (১টাই সুযোগ!)" else "শট সম্পন্ন হয়েছে",
+                    15,
+                    FontWeight.SemiBold,
+                    C.StatLabelBn,
+                    maxLines = 2,
+                    align = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.r),
+                )
             }
         }
-
-        RText(
-            if (canShoot) "স্ট্রাইকার বসিয়ে লাল গুটিকে মেরে সবুজ/হলুদ/লাল বৃত্তে থামান (১টাই সুযোগ!)" else "শট সম্পন্ন হয়েছে",
-            15,
-            FontWeight.Medium,
-            C.StatLabelBn,
-            maxLines = 2,
-            align = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 
     if (resultTitle.isNotEmpty()) {

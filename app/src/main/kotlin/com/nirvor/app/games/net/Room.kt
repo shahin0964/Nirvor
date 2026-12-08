@@ -198,6 +198,10 @@ class Session(private val db: Rtdb, val room: String, val me: Int, val rival: Pe
     private val _steady = MutableStateFlow(true)
     val steady: StateFlow<Boolean> = _steady
 
+    private val _rivalChat = MutableStateFlow<Pair<String, Long>?>(null)
+    val rivalChat: StateFlow<Pair<String, Long>?> = _rivalChat
+    private var lastChatAt = 0L
+
     /** Set by the screen: whose turn it is. Starts the opponent's clock. */
     @Volatile
     var rivalTurn = false
@@ -249,6 +253,28 @@ class Session(private val db: Rtdb, val room: String, val me: Int, val rival: Pe
             // resign: the one who wrote it lost; timeout / gone: the one who wrote it won
             val why = e.optString("why")
             if (_end.value == null) _end.value = EarlyEnd(if (why == "resign") 3 - by else by, why)
+        }
+        v.optJSONObject("chat")?.optJSONObject(theirs)?.let { c ->
+            val msg = c.optString("msg")
+            val ct = c.optLong("t", 0L)
+            if (msg.isNotEmpty() && ct > lastChatAt) {
+                lastChatAt = ct
+                _rivalChat.value = msg to ct
+            }
+        }
+    }
+
+    suspend fun sendChat(msg: String) {
+        val clean = msg.trim().take(80)
+        if (clean.isEmpty()) return
+        try {
+            withContext(Dispatchers.IO) {
+                db.put(
+                    "rooms/$room/chat/$mine",
+                    JSONObject().put("msg", clean).put("t", JSONObject().put(".sv", "timestamp")).toString(),
+                )
+            }
+        } catch (_: Exception) {
         }
     }
 

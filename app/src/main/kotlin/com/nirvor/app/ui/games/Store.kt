@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.nirvor.app.games.BuyResult
 import com.nirvor.app.games.GameId
 import com.nirvor.app.games.GameProfile
+import com.nirvor.app.games.Prize
 import com.nirvor.app.games.Rarity
 import com.nirvor.app.games.Slot
 import com.nirvor.app.games.StoreItem
@@ -81,6 +82,7 @@ internal fun GameStore(profile: GameProfile) {
     val slots = remember(game) { Slot.entries.filter { s -> items.any { it.slot == s } } }
     var cat by rememberSaveable(game) { mutableStateOf(slots.first().name) }
     var demo by remember { mutableStateOf<StoreItem?>(null) }
+    var boxPrizes by remember { mutableStateOf<List<Prize>?>(null) }
     val d = profile.data
 
     fun act(item: StoreItem) {
@@ -117,7 +119,7 @@ internal fun GameStore(profile: GameProfile) {
         GlassPill("💎 ${bnNum(d.gems)}")
     }
 
-    // categories of this game only
+    // categories of this game only (plus Lucky Boxes & Mythic Shards)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.r)) {
         slots.forEach { s ->
             val on = s.name == cat
@@ -133,15 +135,33 @@ internal fun GameStore(profile: GameProfile) {
                     .padding(horizontal = 16.r, vertical = 9.r),
             )
         }
+        val boxOn = cat == "BOXES"
+        RText(
+            "📦 লাকি বক্স",
+            16,
+            FontWeight.SemiBold,
+            if (boxOn) Color.White else C.StatLabel,
+            Modifier.clip(RoundedCornerShape(50))
+                .background(if (boxOn) Color(game.colorB) else Color.White)
+                .border(1.r, if (boxOn) Color.Transparent else C.TodayBorder, RoundedCornerShape(50))
+                .clickable { cat = "BOXES" }
+                .padding(horizontal = 16.r, vertical = 9.r),
+        )
     }
 
-    items.filter { it.slot.name == cat }.chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.r)) {
-            row.forEach { item -> SkinCard(item, profile, Modifier.weight(1f)) { demo = item } }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
+    if (cat == "BOXES") {
+        LuckyBoxes(profile) { boxPrizes = it }
+        MythicBoxProgress(profile)
+    } else {
+        items.filter { it.slot.name == cat }.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.r)) {
+                row.forEach { item -> SkinCard(item, profile, Modifier.weight(1f)) { demo = item } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
+        RText("কার্ডে চাপ দিলে বড় করে ডেমো দেখাবে। এখানকার সব জিনিস শুধু ${game.title}-এর।", 14, FontWeight.Normal, C.Hint, maxLines = 2)
     }
-    RText("কার্ডে চাপ দিলে বড় করে ডেমো দেখাবে। এখানকার সব জিনিস শুধু ${game.title}-এর।", 14, FontWeight.Normal, C.Hint, maxLines = 2)
+    boxPrizes?.let { PrizeDialog(it) { boxPrizes = null } }
 
     demo?.let { item ->
         val owned = item.keepable && profile.owns(item)
@@ -236,6 +256,8 @@ private fun describe(item: StoreItem, game: GameId): String = when (item.slot) {
     }
     Slot.Line -> "আপনার টানা দাগ এভাবে দেখাবে।"
     Slot.Board -> "খেলার বোর্ড/টেবিল।"
+    Slot.TableBg -> "বোর্ডের চারপাশের ব্যাকগ্রাউন্ড।"
+    Slot.Aim -> "নিশানা ধরার গাইড লাইন।"
     Slot.Pen -> "আপনার কলম।"
     Slot.Avatar -> "অ্যাভাটার একবার কিনলে সব খেলায় পরা যায়।"
     Slot.Power, Slot.Exchange -> item.note.ifEmpty { "এই খেলার কয়েন পাবেন।" }
@@ -373,6 +395,24 @@ private fun DrawScope.demo(item: StoreItem, game: GameId, c: List<Color>, time: 
                 if (k > 0f) styledLine(item.style, dots[i], dots[i] + (dots[i + 1] - dots[i]) * k, Color(0xFF3B82F6), r * 0.26f, time)
             }
             dots.forEach { drawCircle(Color.White, r * 0.13f, it) }
+        }
+        Slot.TableBg -> {
+            drawRoundRect(
+                Brush.verticalGradient(listOf(c.getOrElse(0) { Color.LightGray }, c.getOrElse(1) { Color.Gray })),
+                Offset(w * 0.08f, h * 0.12f),
+                Size(w * 0.84f, h * 0.76f),
+                CornerRadius(r * 0.4f),
+            )
+            drawRoundRect(Color(0xFFF3D7A5), Offset(w * 0.28f, h * 0.24f), Size(w * 0.44f, h * 0.52f), CornerRadius(r * 0.2f))
+        }
+        Slot.Aim -> {
+            val a = Offset(w * 0.2f, h * 0.72f)
+            val b = Offset(w * 0.8f, h * 0.28f)
+            val c1 = c.getOrElse(0) { Color.Green }
+            val c2 = c.getOrElse(1) { Color.Red }
+            drawLine(c1.copy(alpha = 0.25f), a, b, r * 0.42f, StrokeCap.Round)
+            drawLine(Brush.linearGradient(listOf(c1, c2), a, b), a, b, r * 0.2f, StrokeCap.Round)
+            drawCircle(Color.White, r * 0.35f, b, style = Stroke(r * 0.1f))
         }
         Slot.Trail -> {
             // something running round in a figure of eight

@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,7 @@ internal fun GameInventory(profile: GameProfile) {
     }
     var cat by rememberSaveable(game) { mutableStateOf(slots.firstOrNull()?.name.orEmpty()) }
     if (slots.none { it.name == cat } && slots.isNotEmpty()) cat = slots.first().name
+    var preview by remember { mutableStateOf<StoreItem?>(null) }
 
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.r)).background(gameBrush(game)).padding(horizontal = 16.r, vertical = 12.r),
@@ -91,10 +95,15 @@ internal fun GameInventory(profile: GameProfile) {
     }
 
     ownedItems.filter { it.slot.name == cat }.forEach { item ->
-        InventoryCard(item, profile, onEquip = {
-            profile.equip(item)
-            Toast.makeText(context, "✅ ${item.name} চালু হয়েছে", Toast.LENGTH_SHORT).show()
-        }) { stat ->
+        InventoryCard(
+            item = item,
+            profile = profile,
+            onPreview = { preview = item },
+            onEquip = {
+                profile.equip(item)
+                Toast.makeText(context, "✅ ${item.name} চালু হয়েছে", Toast.LENGTH_SHORT).show()
+            },
+        ) { stat ->
             val msg = when (profile.upgradeStat(item, stat)) {
                 BuyResult.Ok -> "⬆️ ${stat.title} আপগ্রেড হয়েছে!"
                 BuyResult.NoMoney -> "🪙 কয়েন কম আছে"
@@ -105,57 +114,47 @@ internal fun GameInventory(profile: GameProfile) {
         }
     }
 
-    // Mythic shard progress for unowned box-only items
-    val mythics = remember(game, d.owned) {
-        Stores.of(game).filter { it.boxOnly && !profile.owns(it) }
-    }
-    if (mythics.isNotEmpty()) {
-        GameCard {
-            RText("🧩 মিথিক সংগ্রহ (শুধু লাকি বক্স)", 19, FontWeight.Bold, C.Ink)
-            RText("লাকি বক্স খুলে পয়েন্ট জমান, পূর্ণ হলে এখান থেকেই ক্লেইম করুন।", 14, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
-            Spacer(Modifier.height(10.r))
-            mythics.forEach { item ->
-                val have = profile.shardCount(item.id)
-                val ready = have >= item.shardsNeed
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 5.r)
-                        .clip(RoundedCornerShape(16.r))
-                        .background(Brush.horizontalGradient(listOf(Color(item.rarity.a).copy(alpha = 0.22f), Color(item.rarity.b).copy(alpha = 0.14f))))
-                        .border(1.r, if (ready) Color(0xFFF59E0B) else C.TodayBorder, RoundedCornerShape(16.r))
-                        .padding(12.r),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+    preview?.let { item ->
+        AlertDialog(
+            onDismissRequest = { preview = null },
+            containerColor = Color(0xFF1B1430),
+            title = {
+                Column {
+                    RText(item.name, 25, FontWeight.Bold, Color.White)
+                    RText(item.rarity.bn, 14, FontWeight.SemiBold, Color(item.rarity.a))
+                }
+            },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(54.r).clip(RoundedCornerShape(12.r)).background(Color(0xFF1E1B4B)),
+                        Modifier
+                            .fillMaxWidth()
+                            .height(250.r)
+                            .clip(RoundedCornerShape(22.r))
+                            .background(Brush.verticalGradient(listOf(Color(item.rarity.a).copy(alpha = 0.55f), Color(item.rarity.b)))),
                         contentAlignment = Alignment.Center,
-                    ) { SkinPreview(item, game, Modifier.size(54.r)) }
-                    Spacer(Modifier.width(12.r))
-                    Column(Modifier.weight(1f)) {
-                        RText(item.name, 17, FontWeight.Bold, C.Ink)
-                        RText("🧩 ${bnNum(have)} / ${bnNum(item.shardsNeed)} পয়েন্ট", 14, FontWeight.SemiBold, if (ready) Color(0xFFB45309) else C.StatLabelBn)
+                    ) {
+                        SkinPreview(item, game, Modifier.fillMaxWidth().height(250.r))
                     }
-                    if (ready) {
+                    if (item.hasStats) {
+                        val st = profile.statsOf(item)
+                        Spacer(Modifier.height(10.r))
                         RText(
-                            "✨ ক্লেইম",
+                            "🎯 Aim ${bnNum(st.aim)} · 💪 Force ${bnNum(st.force)} · ⏱️ Time ${bnNum(st.time)}",
                             15,
-                            FontWeight.Bold,
-                            Color(0xFF78350F),
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFFFDE047))
-                                .clickable {
-                                    if (profile.claimShard(item)) {
-                                        Toast.makeText(context, "🎉 ${item.name} ইনভেন্টরিতে যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                                .padding(horizontal = 14.r, vertical = 8.r),
+                            FontWeight.SemiBold,
+                            Color(0xFFFDE047),
+                            align = TextAlign.Center,
                         )
                     }
                 }
-            }
-        }
+            },
+            confirmButton = {
+                TextButton(onClick = { preview = null }) {
+                    RText("বন্ধ", 18, FontWeight.Bold, Color.White)
+                }
+            },
+        )
     }
 }
 
@@ -163,34 +162,45 @@ internal fun GameInventory(profile: GameProfile) {
 private fun InventoryCard(
     item: StoreItem,
     profile: GameProfile,
+    onPreview: () -> Unit,
     onEquip: () -> Unit,
     onUpgrade: (StatKind) -> Unit,
 ) {
     val equipped = profile.equipped(item.slot)?.id == item.id
     val ra = Color(item.rarity.a)
     val rb = Color(item.rarity.b)
+    val cardShape = if (item.hasStats) RoundedCornerShape(34.r) else RoundedCornerShape(50)
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.r))
+            .clip(cardShape)
             .background(Color.White)
-            .border(if (equipped) 2.5.r else 1.r, if (equipped) Color(0xFF22C55E) else C.TodayBorder, RoundedCornerShape(20.r))
-            .padding(14.r),
+            .border(if (equipped) 2.5.r else 1.r, if (equipped) Color(0xFF22C55E) else C.TodayBorder, cardShape)
+            .padding(horizontal = 14.r, vertical = 12.r),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (item.hasStats) Modifier.clip(RoundedCornerShape(50)).background(C.CalBg).padding(horizontal = 8.r, vertical = 6.r)
+                    else Modifier
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 Modifier
-                    .size(74.r)
-                    .clip(RoundedCornerShape(16.r))
-                    .background(Brush.verticalGradient(listOf(ra, rb))),
+                    .size(66.r)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(ra, rb)))
+                    .clickable(onClick = onPreview),
                 contentAlignment = Alignment.Center,
             ) {
-                SkinPreview(item, profile.game, Modifier.size(74.r))
+                SkinPreview(item, profile.game, Modifier.size(66.r))
             }
-            Spacer(Modifier.width(14.r))
-            Column(Modifier.weight(1f)) {
+            Spacer(Modifier.width(12.r))
+            Column(Modifier.weight(1f).clickable(onClick = onPreview)) {
                 RText(item.name, 19, FontWeight.Bold, C.Ink)
-                RText(item.rarity.bn + if (item.boxOnly) " · 📦 মিথিক" else "", 13, FontWeight.SemiBold, rb)
+                RText(item.rarity.bn + " · 👁️ প্রিভিউ", 13, FontWeight.SemiBold, rb)
             }
             RText(
                 if (equipped) "✔ চলছে" else "ব্যবহার",

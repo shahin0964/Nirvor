@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,14 +24,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,9 +48,11 @@ import com.nirvor.app.games.MatchEnd
 import com.nirvor.app.games.Slot
 import com.nirvor.app.games.carrom.Carrom
 import com.nirvor.app.games.carrom.CarromBot
+import com.nirvor.app.games.carrom.CarromEvents
 import com.nirvor.app.games.carrom.CarromMode
 import com.nirvor.app.games.carrom.CarromState
 import com.nirvor.app.games.carrom.Physics
+import com.nirvor.app.games.carrom.PrimePass
 import com.nirvor.app.games.carrom.Run
 import com.nirvor.app.games.carrom.Shot
 import com.nirvor.app.games.carrom.Sound
@@ -90,16 +98,27 @@ internal fun aimOf(pull: Offset?, forceStat: Int = 5): Triple<Double, Double, Do
 }
 
 @Composable
-fun CarromScreen(profile: GameProfile, name: String, rival: Rival, mode: CarromMode = CarromMode.Classic, onExit: () -> Unit) {
+fun CarromScreen(
+    profile: GameProfile,
+    name: String,
+    rival: Rival,
+    mode: CarromMode = CarromMode.Classic,
+    onResult: ((Boolean) -> Unit)? = null,
+    onExit: () -> Unit,
+) {
     var round by remember { mutableIntStateOf(0) }
     val match = remember(round, mode) { CarromMatch(mode) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val sound = rememberSound(profile)
+    val events = remember { CarromEvents.of(context) }
+    val primePass = remember { PrimePass.of(context) }
     val bot = remember { CarromBot() }
     val me = rival.me
     val s = match.state
     val myTurn = match.result == null && !match.busy && rival.mine(s.turn)
+    var hadFoul by remember(round) { mutableStateOf(false) }
 
     /** Plays the shot on screen, then applies the rules. */
     suspend fun shoot(m: CarromMatch, shot: Shot) {
@@ -138,7 +157,24 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, mode: CarromM
         m.state = before.after(run)
         m.run = null
         m.busy = false
-        if (m.result == null) m.result = m.state.end
+        if (before.turn == me && rival !is Rival.Local) {
+            if (run.foul) hadFoul = true
+            val whites = run.pocketed.count { Carrom.owner(it) == 1 }
+            val blacks = run.pocketed.count { Carrom.owner(it) == 2 }
+            val queen = Carrom.QUEEN in run.pocketed
+            val spd = hypot(shot.vx.toDouble(), shot.vy.toDouble())
+            events.recordShot(run.pocketed.size, whites, blacks, queen, run.foul, spd >= Carrom.MAX_SPEED * 0.72, primePass)
+        }
+        if (m.result == null) {
+            m.result = m.state.end
+            m.result?.let { end ->
+                if (rival !is Rival.Local) {
+                    val won = end.winner == me
+                    events.recordMatch(won, hadFoul, m.state.cover == me, mode, primePass)
+                    primePass.addSeasonPoints(if (won) 35 else 15)
+                }
+            }
+        }
     }
 
     // keyed by the number of shots: the same player may shoot several times
@@ -210,7 +246,10 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, mode: CarromM
         sound = sound,
         onForceEnd = { if (match.result == null) match.result = it },
         onAgain = { round++ },
-        onExit = onExit,
+        onExit = {
+            onResult?.invoke(match.result?.winner == me)
+            onExit()
+        },
         buttons = {
             if (rival is Rival.Bot) {
                 val n = profile.data.counter(Counter.AIM)
@@ -220,15 +259,47 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, mode: CarromM
             }
         },
     ) { mod ->
-        Column(mod) {
-            CarromBoard(profile, match, mode, me == 2, myTurn, fits, Modifier.fillMaxWidth().weight(1f)) { release() }
-            val flip = me == 2
-            val shown = if (flip) Carrom.BASE_MIN + Carrom.BASE_MAX - match.striker else match.striker
+        val flip = me == 2
+        val oppTurn = match.result == null && !rival.mine(s.turn)
+        val oppShown = if (oppTurn) {
+            if (flip) match.striker else Carrom.BASE_MIN + Carrom.BASE_MAX - match.striker
+        } else {
+            (Carrom.SIZE / 2).toFloat()
+        }
+        val myShown = if (myTurn) {
+            if (flip) Carrom.BASE_MIN + Carrom.BASE_MAX - match.striker else match.striker
+        } else {
+            (Carrom.SIZE / 2).toFloat()
+        }
+        val tableColors = (profile.equipped(Slot.TableBg)?.colors ?: listOf(0xFFF6F7FB, 0xFFE5E7EB)).map { Color(it) }
+        val tableStyle = profile.equipped(Slot.TableBg)?.style ?: "solid"
+        Column(
+            mod
+                .then(
+                    if (tableStyle != "solid") {
+                        Modifier
+                            .clip(RoundedCornerShape(22.r))
+                            .background(Brush.verticalGradient(listOf(tableColors.getOrElse(0) { Color.LightGray }, tableColors.getOrElse(1) { Color.DarkGray })))
+                            .padding(vertical = 4.r)
+                    } else Modifier
+                )
+        ) {
+            // Top slider for opponent (2)
             CarromStrikerSlider(
                 profile = profile,
-                value = shown.coerceIn(Carrom.BASE_MIN.toFloat(), Carrom.BASE_MAX.toFloat()),
+                value = oppShown.coerceIn(Carrom.BASE_MIN.toFloat(), Carrom.BASE_MAX.toFloat()),
+                enabled = oppTurn,
+                interactive = false,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.r, vertical = 4.r),
+            ) {}
+            CarromBoard(profile, match, mode, flip, myTurn, fits, Modifier.fillMaxWidth().weight(1f)) { release() }
+            // Bottom slider for player (1)
+            CarromStrikerSlider(
+                profile = profile,
+                value = myShown.coerceIn(Carrom.BASE_MIN.toFloat(), Carrom.BASE_MAX.toFloat()),
                 enabled = myTurn,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.r, vertical = 6.r),
+                interactive = myTurn,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.r, vertical = 4.r),
             ) { v ->
                 if (myTurn) match.striker = if (flip) Carrom.BASE_MIN + Carrom.BASE_MAX - v else v
             }
@@ -268,13 +339,14 @@ internal fun CarromStrikerSlider(
     value: Float,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    interactive: Boolean = enabled,
     onValueChange: (Float) -> Unit,
 ) {
     val strike = (profile.equipped(Slot.Striker)?.colors ?: listOf(0xFFFFF7E6, 0xFFC0392B)).map { Color(it) }
     val strikerStyle = profile.equipped(Slot.Striker)?.style ?: "classic"
     val minV = Carrom.BASE_MIN.toFloat()
     val maxV = Carrom.BASE_MAX.toFloat()
-    val can by rememberUpdatedState(enabled)
+    val can by rememberUpdatedState(interactive)
     val onChange by rememberUpdatedState(onValueChange)
 
     fun mapX(x: Float, width: Float): Float {
@@ -284,7 +356,7 @@ internal fun CarromStrikerSlider(
         return minV + frac * (maxV - minV)
     }
 
-    Box(modifier.height(52.r)) {
+    Box(modifier.height(58.r)) {
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -362,6 +434,8 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, mode: CarromMo
     val trailColors = trailItem?.colors.orEmpty().map { Color(it) }
     val pocketItem = profile.equipped(Slot.Pocket)
     val pocketColors = pocketItem?.colors.orEmpty().map { Color(it) }
+    val aimColors = (profile.equipped(Slot.Aim)?.colors ?: listOf(0xFF22C55E, 0xFFEF4444)).map { Color(it) }
+    val aimStyle = profile.equipped(Slot.Aim)?.style ?: "classic"
     Canvas(
         modifier.tableTilt(tilt).pointerInput(match) {
             detectDragGestures(
@@ -385,7 +459,7 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, mode: CarromMo
             if (match.result == null) {
                 val at = g.at(match.striker.toDouble(), Carrom.baseY(s.turn))
                 val st = profile.equippedStats(Slot.Striker)
-                aimOf(match.pull, st.force)?.takeIf { fits }?.let { guide(g, match, it, st.aim) }
+                aimOf(match.pull, st.force)?.takeIf { fits }?.let { guide(g, match, it, st.aim, aimColors, aimStyle) }
                 striker(g, at, strike, if (fits) 1f else 0.5f, lift, strikerStyle)
                 if (!fits) drawCircle(Color.Red, Carrom.STRIKER.toFloat() * g.k, at, style = Stroke(3f * g.k))
             }
@@ -434,19 +508,29 @@ internal fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>, accent: Color = C
     val k = g.k
     val s = Carrom.SIZE.toFloat()
     val o = Offset(g.left, g.top)
-    // frame
-    drawRoundRect(Brush.linearGradient(listOf(lerp(c[1], Color.White, 0.22f), c[1], lerp(c[1], Color.Black, 0.35f)), o, o + Offset(g.side, g.side)), o, Size(g.side, g.side), CornerRadius(46 * k))
-    // corner bumpers (Carrom Pool style)
-    val bump = 76 * k
-    drawRoundRect(accent, o + Offset(4 * k, 4 * k), Size(bump, 14 * k), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(4 * k, 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(g.side - bump - 4 * k, 4 * k), Size(bump, 14 * k), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(g.side - 18 * k, 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(4 * k, g.side - 18 * k), Size(bump, 14 * k), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(4 * k, g.side - bump - 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(g.side - bump - 4 * k, g.side - 18 * k), Size(bump, 14 * k), CornerRadius(7 * k))
-    drawRoundRect(accent, o + Offset(g.side - 18 * k, g.side - bump - 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
-    drawRoundRect(Color.Black.copy(alpha = 0.35f), o + Offset(3 * k, 3 * k), Size(g.side - 6 * k, g.side - 6 * k), CornerRadius(43 * k), style = Stroke(2.5f * k))
+    // frame with smooth rounded 4 corners & curved corner bumpers
+    val frameCorner = 68 * k
+    val framePath = Path().apply {
+        addRoundRect(RoundRect(o.x, o.y, o.x + g.side, o.y + g.side, CornerRadius(frameCorner)))
+    }
+    clipPath(framePath) {
+        drawRect(
+            Brush.linearGradient(listOf(lerp(c[1], Color.White, 0.22f), c[1], lerp(c[1], Color.Black, 0.35f)), o, o + Offset(g.side, g.side)),
+            o,
+            Size(g.side, g.side),
+        )
+        val cornerR = 86 * k
+        for (cx in floatArrayOf(o.x, o.x + g.side)) {
+            for (cy in floatArrayOf(o.y, o.y + g.side)) {
+                drawCircle(
+                    Brush.radialGradient(listOf(lerp(accent, Color.White, 0.25f), accent, lerp(accent, Color.Black, 0.2f)), Offset(cx, cy), cornerR),
+                    cornerR,
+                    Offset(cx, cy),
+                )
+            }
+        }
+    }
+    drawRoundRect(Color.Black.copy(alpha = 0.35f), o + Offset(3 * k, 3 * k), Size(g.side - 6 * k, g.side - 6 * k), CornerRadius(frameCorner - 3 * k), style = Stroke(2.5f * k))
     // surface
     val p = o + Offset(FRAME * k, FRAME * k)
     drawRect(Brush.radialGradient(listOf(lerp(c[0], Color.White, 0.28f), c[0], lerp(c[0], Color.Black, 0.1f)), p + Offset(s / 2 * k, s / 2 * k), s * 0.78f * k), p, Size(s * k, s * k))
@@ -488,12 +572,12 @@ internal fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>, accent: Color = C
     }
     // centre
     val m = g.at(s / 2, s / 2)
-    drawCircle(line, 85 * k, m, style = Stroke(2.4f * k))
-    drawCircle(line, 79 * k, m, style = Stroke(1.2f * k))
-    drawCircle(red.copy(alpha = 0.85f), 16 * k, m)
+    drawCircle(line, 102 * k, m, style = Stroke(2.4f * k))
+    drawCircle(line, 95 * k, m, style = Stroke(1.2f * k))
+    drawCircle(red.copy(alpha = 0.85f), 19 * k, m)
     for (i in 0 until 8) {
         val a = i * Math.PI / 4
-        drawLine(red.copy(alpha = 0.7f), m + Offset(cos(a).toFloat(), sin(a).toFloat()) * (20 * k), m + Offset(cos(a).toFloat(), sin(a).toFloat()) * (74 * k), 2.4f * k)
+        drawLine(red.copy(alpha = 0.7f), m + Offset(cos(a).toFloat(), sin(a).toFloat()) * (23 * k), m + Offset(cos(a).toFloat(), sin(a).toFloat()) * (90 * k), 2.4f * k)
     }
     // pockets
     val pr = Carrom.POCKET.toFloat()
@@ -523,13 +607,21 @@ internal fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale
     strikerFace(style, at, r, c, spin)
 }
 
-/** The aim line: to the first coin or cushion, and where that coin would go. */
-private fun DrawScope.guide(g: CarromGeo, match: CarromMatch, aim: Triple<Double, Double, Double>, aimStat: Int = 5) {
+/** The aim line: length scales with striker's Aim level (short at Lv 1, full board at Lv 10). */
+private fun DrawScope.guide(
+    g: CarromGeo,
+    match: CarromMatch,
+    aim: Triple<Double, Double, Double>,
+    aimStat: Int = 1,
+    aimColors: List<Color> = listOf(Color(0xFF22C55E), Color(0xFFEF4444)),
+    aimStyle: String = "classic",
+) {
     val (dx, dy, speed) = aim
     val t = match.state.table
     val x = match.striker.toDouble()
     val y = Carrom.baseY(match.state.turn)
     val r = Carrom.STRIKER
+    val maxAimDist = if (match.longAim) 950.0 else 125.0 + (aimStat.coerceIn(1, 10) - 1) * 70.0
     var best = 2000.0
     if (dx > 0) best = min(best, (Carrom.SIZE - r - x) / dx) else if (dx < 0) best = min(best, (r - x) / dx)
     if (dy > 0) best = min(best, (Carrom.SIZE - r - y) / dy) else if (dy < 0) best = min(best, (r - y) / dy)
@@ -549,21 +641,51 @@ private fun DrawScope.guide(g: CarromGeo, match: CarromMatch, aim: Triple<Double
             hit = i
         }
     }
+    val reached = best <= maxAimDist
+    val drawDist = min(best, maxAimDist)
     val from = g.at(x, y)
-    val to = g.at(x + dx * best, y + dy * best)
-    val power = ((speed - 160) / (Carrom.MAX_SPEED - 160)).toFloat()
-    val color = lerp(Color(0xFF22C55E), Color(0xFFEF4444), power)
-    drawLine(color, from, to, 4 * g.k, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16 * g.k, 9 * g.k)))
-    drawCircle(Color.White.copy(alpha = 0.85f), r.toFloat() * g.k, to, style = Stroke(2.5f * g.k))
-    if (hit >= 0) {
-        val nx = t.x[hit] - (x + dx * best)
-        val ny = t.y[hit] - (y + dy * best)
-        val n = hypot(nx, ny)
-        val len = (if (match.longAim) 330.0 else 55.0) * (0.45 + aimStat.coerceIn(1, 10) * 0.14)
-        drawLine(Color.White, g.at(t.x[hit], t.y[hit]), g.at(t.x[hit] + nx / n * len, t.y[hit] + ny / n * len), 3.5f * g.k)
+    val to = g.at(x + dx * drawDist, y + dy * drawDist)
+    val power = ((speed - 160) / (Carrom.MAX_SPEED - 160)).toFloat().coerceIn(0f, 1f)
+    val color = lerp(aimColors.getOrElse(0) { Color(0xFF22C55E) }, aimColors.getOrElse(1) { Color(0xFFEF4444) }, power)
+    val tipAlpha = if (reached) 0.85f else 0.05f
+    val lineBrush = Brush.linearGradient(
+        listOf(color.copy(alpha = 0.95f), color.copy(alpha = 0.7f), color.copy(alpha = tipAlpha)),
+        start = from,
+        end = to,
+    )
+    // Soft outer glow + crisp realistic dotted/laser aim line
+    drawLine(color.copy(alpha = if (aimStyle == "neon" || aimStyle == "laser") 0.3f else 0.16f), from, to, (if (aimStyle == "neon") 13f else 10f) * g.k, cap = StrokeCap.Round)
+    drawLine(
+        brush = lineBrush,
+        start = from,
+        end = to,
+        strokeWidth = 4.2f * g.k,
+        cap = StrokeCap.Round,
+        pathEffect = if (aimStyle == "laser") null else PathEffect.dashPathEffect(floatArrayOf(10 * g.k, 11 * g.k)),
+    )
+    if (reached) {
+        drawCircle(color.copy(alpha = 0.25f), r.toFloat() * g.k, to)
+        drawCircle(Color.White.copy(alpha = 0.9f), r.toFloat() * g.k, to, style = Stroke(2.4f * g.k))
+        if (hit >= 0) {
+            val nx = t.x[hit] - (x + dx * best)
+            val ny = t.y[hit] - (y + dy * best)
+            val n = hypot(nx, ny).coerceAtLeast(1.0)
+            val len = if (match.longAim) 330.0 else 45.0 + aimStat.coerceIn(1, 10) * 18.0
+            val cFrom = g.at(t.x[hit], t.y[hit])
+            val cTo = g.at(t.x[hit] + nx / n * len, t.y[hit] + ny / n * len)
+            drawLine(
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.15f)), cFrom, cTo),
+                cFrom,
+                cTo,
+                3.5f * g.k,
+                cap = StrokeCap.Round,
+            )
+        }
     }
-    // how hard: a bow behind the striker
-    val back = g.at(x - dx * (30 + 70 * power), y - dy * (30 + 70 * power))
-    drawLine(color.copy(alpha = 0.8f), from, back, 9 * g.k)
-    drawCircle(color, 9 * g.k, back)
+    // Realistic pull-back power bow behind the striker
+    val back = g.at(x - dx * (30 + 68 * power), y - dy * (30 + 68 * power))
+    drawCircle(color.copy(alpha = 0.24f), (r.toFloat() + 18f * power) * g.k, from, style = Stroke(3.5f * g.k))
+    drawLine(color.copy(alpha = 0.85f), from, back, 8 * g.k, cap = StrokeCap.Round)
+    drawCircle(Color.White, 10 * g.k, back)
+    drawCircle(color, 7.5f * g.k, back)
 }

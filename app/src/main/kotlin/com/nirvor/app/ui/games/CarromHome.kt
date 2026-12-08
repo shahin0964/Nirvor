@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -143,16 +143,11 @@ internal fun CarromHome(
     ToolScaffold(game.title, game.sub, onBack, backgroundRes = R.drawable.carrom_bg, headerFrost = true) {
         ProfileHeader(game, profile, shownName)
 
-        HubTabs(
-            listOf(
-                "🏠" to "হোম",
-                "👥" to "বন্ধু",
-                "🎒" to "ব্যাগ",
-                "🛒" to "শপ" + if (mythicsReady > 0) " ${bnNum(mythicsReady)}" else "",
-            ),
-            tab,
-            Color(game.colorB),
-        ) { tab = it }
+        CarromImageTabs(
+            selected = tab,
+            shopBadge = mythicsReady,
+            onSelect = { tab = it },
+        )
 
         when (tab) {
             0 -> {
@@ -209,7 +204,7 @@ internal fun CarromHome(
                 GameCard {
                     RText("🎯 খেলার মোড বেছে নিন", 22, FontWeight.Bold, C.Ink)
                     Spacer(Modifier.height(12.r))
-                    Column(verticalArrangement = Arrangement.spacedBy(12.r)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.r)) {
                         ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { pickMode = CarromMode.DiscPool }
                         ModeRow(CarromMode.Classic, Color(0xFF16A34A), Color(0xFF15803D), hasQueen = true) { pickMode = CarromMode.Classic }
                         ModeRow(CarromMode.Freestyle, Color(0xFFF59E0B), Color(0xFFD97706), points = true) { pickMode = CarromMode.Freestyle }
@@ -262,32 +257,103 @@ internal fun CarromHome(
 }
 
 @Composable
-private fun TopQuickRow(dailyReady: Boolean, luckyReady: Boolean, onFreeRewards: () -> Unit, onLuckyShot: () -> Unit, onLeaderboard: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
-        QuickTile("🎁", "ফ্রি পুরস্কার", if (dailyReady) "নিন!" else "চেক", if (dailyReady) 1 else 0, Modifier.weight(1f), onFreeRewards)
-        QuickTile("🎯", "লাকি শট", if (luckyReady) "রেডি! ১ শট" else "কাল আবার", if (luckyReady) 1 else 0, Modifier.weight(1f), onLuckyShot)
-        QuickTile("📊", "লিডারবোর্ড", "সাপ্তাহিক", 0, Modifier.weight(1f), onLeaderboard)
+private fun CarromImageTabs(selected: Int, shopBadge: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("হোম", "বন্ধু", "ব্যাগ", "শপ")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.r)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(52.r)
+                .clip(RoundedCornerShape(18.r)),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.carrom_tab_bar),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+            Row(Modifier.fillMaxSize().padding(horizontal = 8.r, vertical = 5.r)) {
+                labels.indices.forEach { i ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.r)
+                            .clip(RoundedCornerShape(16.r))
+                            .then(
+                                if (selected == i && i != 0) {
+                                    Modifier
+                                        .background(Color(0xFFF59E0B).copy(alpha = 0.16f))
+                                        .border(2.5.r, Color(0xFFFACC15), RoundedCornerShape(16.r))
+                                } else if (selected == 0 && i == 0) {
+                                    Modifier.border(2.r, Color(0xFFFDE047).copy(alpha = 0.65f), RoundedCornerShape(16.r))
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clickable { onSelect(i) },
+                    ) {
+                        if (i == 3 && shopBadge > 0) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.r)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF22C55E))
+                                    .padding(horizontal = 6.r, vertical = 1.r),
+                            ) { RText(bnNum(shopBadge), 11, FontWeight.Bold, Color.White) }
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.r)) {
+            labels.forEachIndexed { i, label ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    RText(
+                        label,
+                        12,
+                        if (selected == i) FontWeight.Bold else FontWeight.SemiBold,
+                        if (selected == i) Color(0xFF5B2610) else Color(0xFF475569),
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun QuickTile(emoji: String, title: String, sub: String, badge: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun TopQuickRow(dailyReady: Boolean, luckyReady: Boolean, onFreeRewards: () -> Unit, onLuckyShot: () -> Unit, onLeaderboard: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
+        QuickTile(R.drawable.quick_tile_reward, "ফ্রি পুরস্কার", if (dailyReady) "নিন!" else "চেক", if (dailyReady) 1 else 0, Modifier.weight(1f), onFreeRewards)
+        QuickTile(R.drawable.quick_tile_luckyshot, "লাকি শট", if (luckyReady) "রেডি! ১ শট" else "কাল আবার", if (luckyReady) 1 else 0, Modifier.weight(1f), onLuckyShot)
+        QuickTile(R.drawable.quick_tile_leaderboard, "লিডারবোর্ড", "সাপ্তাহিক", 0, Modifier.weight(1f), onLeaderboard)
+    }
+}
+
+@Composable
+private fun QuickTile(iconRes: Int, title: String, sub: String, badge: Int, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .glossy3D(18.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
-                .clip(RoundedCornerShape(18.r))
+                .glossy3D(16.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
+                .clip(RoundedCornerShape(16.r))
                 .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F9))))
-                .border(1.r, C.TodayBorder, RoundedCornerShape(18.r))
+                .border(1.r, C.TodayBorder, RoundedCornerShape(16.r))
                 .clickable(onClick = onClick)
-                .padding(vertical = 14.r, horizontal = 8.r),
+                .padding(vertical = 8.r, horizontal = 6.r),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RText(emoji, 28, FontWeight.Normal, C.Ink)
-            Spacer(Modifier.height(4.r))
-            RText(title, 15, FontWeight.Bold, C.Ink, maxLines = 1)
-            RText(sub, 13, FontWeight.SemiBold, Color(0xFFD97706), maxLines = 1)
+            Image(
+                painter = painterResource(iconRes),
+                contentDescription = title,
+                modifier = Modifier.height(38.r).fillMaxWidth(),
+                contentScale = ContentScale.Fit,
+            )
+            Spacer(Modifier.height(3.r))
+            RText(title, 14, FontWeight.Bold, C.Ink, maxLines = 1)
+            RText(sub, 12, FontWeight.SemiBold, Color(0xFFD97706), maxLines = 1)
         }
         if (badge > 0) {
             Box(
@@ -324,8 +390,8 @@ private fun ModeRow(
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(845f / 210f)
-            .clip(RoundedCornerShape(22.r))
+            .height(64.r)
+            .clip(RoundedCornerShape(18.r))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -335,10 +401,9 @@ private fun ModeRow(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
         )
-        Column(Modifier.fillMaxWidth(0.62f).padding(start = 18.r, end = 6.r)) {
-            RText(mode.title, 21, FontWeight.Bold, Color.White)
-            Spacer(Modifier.height(2.r))
-            RText(mode.sub, 13, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 2)
+        Column(Modifier.fillMaxWidth(0.62f).padding(start = 16.r, end = 6.r)) {
+            RText(mode.title, 19, FontWeight.Bold, Color.White)
+            RText(mode.sub, 12, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 1)
         }
     }
 }

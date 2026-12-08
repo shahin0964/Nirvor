@@ -122,3 +122,48 @@ internal fun Sparkles(modifier: Modifier = Modifier, color: Color = Color(0xFFFF
 
 internal val Rainbow = listOf(Color(0xFFF43F5E), Color(0xFFF59E0B), Color(0xFF22C55E), Color(0xFF3B82F6), Color(0xFFA855F7))
 internal val GoldGlow = listOf(Color(0xFFFFE08A), Color(0xFFB8860B), Color(0xFFFFF7D1), Color(0xFFE5A900))
+
+/**
+ * 3D Glossy finish: adds a subtle bottom 3D bevel lip, a top glass highlight sheen,
+ * and a crisp inner rim highlight without changing layout bounds.
+ */
+internal fun Modifier.glossy3D(
+    cornerDp: Float = 20f,
+    lipColor: Color = Color.Black.copy(alpha = 0.24f),
+    sheenAlpha: Float = 0.30f,
+): Modifier = drawWithContent {
+    val cr = androidx.compose.ui.geometry.CornerRadius(cornerDp * density)
+    // Soft drop shadow + 3D bottom bevel lip
+    drawRoundRect(
+        color = lipColor.copy(alpha = lipColor.alpha * 0.45f),
+        topLeft = Offset(0f, 5f * density),
+        size = size,
+        cornerRadius = cr,
+    )
+    drawRoundRect(
+        color = lipColor,
+        topLeft = Offset(0f, 3f * density),
+        size = size,
+        cornerRadius = cr,
+    )
+    drawContent()
+    // Top glass highlight sheen (top 48%)
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = sheenAlpha), Color.White.copy(alpha = 0.04f), Color.Transparent),
+            startY = 0f,
+            endY = size.height * 0.55f,
+        ),
+        topLeft = Offset(1.5f * density, 1.5f * density),
+        size = androidx.compose.ui.geometry.Size(size.width - 3f * density, size.height * 0.52f),
+        cornerRadius = cr,
+    )
+    // Crisp glossy inner rim
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.42f),
+        topLeft = Offset(0.5f * density, 0.5f * density),
+        size = androidx.compose.ui.geometry.Size(size.width - 1f * density, size.height - 1f * density),
+        cornerRadius = cr,
+        style = Stroke(1.2f * density),
+    )
+}

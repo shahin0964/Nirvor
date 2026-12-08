@@ -154,14 +154,14 @@ internal fun CarromHome(
                     onLeaderboard = { subPage = CarromSubPage.Leaderboard },
                 )
 
-                // ── Two Separate Buttons: Prime Pass (30d) & Weekly Events (7d) ──
+                // ── Two Separate 3D Glossy Buttons: Prime Pass (30d) & Weekly Events (7d) ──
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
                     Row(
                         Modifier
                             .weight(1f)
+                            .glossy3D(18f, Color(0xFF92400E).copy(alpha = 0.45f), 0.38f)
                             .clip(RoundedCornerShape(18.r))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFFDE047), Color(0xFFF59E0B))))
-                            .border(1.5.r, Color(0xFFD97706), RoundedCornerShape(18.r))
+                            .background(Brush.verticalGradient(listOf(Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706))))
                             .clickable { subPage = CarromSubPage.PrimePass }
                             .padding(horizontal = 12.r, vertical = 14.r),
                         verticalAlignment = Alignment.CenterVertically,
@@ -177,9 +177,9 @@ internal fun CarromHome(
                     Row(
                         Modifier
                             .weight(1f)
+                            .glossy3D(18f, Color(0xFF075985).copy(alpha = 0.45f), 0.34f)
                             .clip(RoundedCornerShape(18.r))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7))))
-                            .border(1.5.r, Color(0xFF0369A1), RoundedCornerShape(18.r))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF0369A1))))
                             .clickable { tab = 3 }
                             .padding(horizontal = 12.r, vertical = 14.r),
                         verticalAlignment = Alignment.CenterVertically,
@@ -274,8 +274,9 @@ private fun QuickTile(emoji: String, title: String, sub: String, badge: Int, mod
         Column(
             Modifier
                 .fillMaxWidth()
+                .glossy3D(18f, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
                 .clip(RoundedCornerShape(18.r))
-                .background(Color.White)
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F9))))
                 .border(1.r, C.TodayBorder, RoundedCornerShape(18.r))
                 .clickable(onClick = onClick)
                 .padding(vertical = 14.r, horizontal = 8.r),
@@ -312,8 +313,9 @@ private fun ModeRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .glossy3D(20f, b.copy(alpha = 0.55f), 0.30f)
             .clip(RoundedCornerShape(20.r))
-            .background(Brush.horizontalGradient(listOf(a, b)))
+            .background(Brush.verticalGradient(listOf(a, b)))
             .clickable(onClick = onClick)
             .padding(horizontal = 18.r, vertical = 16.r),
         verticalAlignment = Alignment.CenterVertically,
@@ -344,8 +346,10 @@ private fun ShortcutTile(emoji: String, label: String, badge: Int, modifier: Mod
         Column(
             Modifier
                 .fillMaxWidth()
+                .glossy3D(16f, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.45f)
                 .clip(RoundedCornerShape(16.r))
-                .background(C.CalBg)
+                .background(Brush.verticalGradient(listOf(Color(0xFFF8FAFC), C.CalBg)))
+                .border(1.r, C.TodayBorder, RoundedCornerShape(16.r))
                 .clickable(onClick = onClick)
                 .padding(vertical = 14.r, horizontal = 8.r),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -153,7 +153,15 @@ private fun HubCard(game: GameId, profile: GameProfile, featured: Boolean, onOpe
     val d = profile.data
     val hub = profile.hub
     val gifts = (if (hub.dailyReady()) 1 else 0) + (if (hub.freeSpin()) 1 else 0) + (if (hub.freeBoxIn() == 0L) 1 else 0)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.r)).background(gameBrush(game)).clickable(onClick = onOpen).padding(18.r)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glossy3D(22f, Color(game.colorB).copy(alpha = 0.55f), 0.28f)
+            .clip(RoundedCornerShape(22.r))
+            .background(gameBrush(game))
+            .clickable(onClick = onOpen)
+            .padding(18.r),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(72.r).clip(RoundedCornerShape(20.r)).background(Color.White.copy(alpha = 0.22f)),
@@ -320,7 +328,12 @@ internal fun ProfileHeader(game: GameId, profile: GameProfile, name: String) {
     val context = LocalContext.current
     val hasPrime = game == GameId.Carrom && com.nirvor.app.games.carrom.PrimePass.of(context).hasPrime
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.r)).background(gameBrush(game)).padding(18.r),
+        Modifier
+            .fillMaxWidth()
+            .glossy3D(24f, Color(game.colorB).copy(alpha = 0.55f), 0.28f)
+            .clip(RoundedCornerShape(24.r))
+            .background(gameBrush(game))
+            .padding(18.r),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             FramedAvatar(profile.player, 82, profile.hub)

@@ -128,21 +128,21 @@ internal val GoldGlow = listOf(Color(0xFFFFE08A), Color(0xFFB8860B), Color(0xFFF
  * and a crisp inner rim highlight without changing layout bounds.
  */
 internal fun Modifier.glossy3D(
-    cornerDp: Float = 20f,
+    corner: Dp = 20.dp,
     lipColor: Color = Color.Black.copy(alpha = 0.24f),
     sheenAlpha: Float = 0.30f,
 ): Modifier = drawWithContent {
-    val cr = androidx.compose.ui.geometry.CornerRadius(cornerDp * density)
+    val cr = CornerRadius(corner.toPx())
     // Soft drop shadow + 3D bottom bevel lip
     drawRoundRect(
         color = lipColor.copy(alpha = lipColor.alpha * 0.45f),
-        topLeft = Offset(0f, 5f * density),
+        topLeft = Offset(0f, 4f * density),
         size = size,
         cornerRadius = cr,
     )
     drawRoundRect(
         color = lipColor,
-        topLeft = Offset(0f, 3f * density),
+        topLeft = Offset(0f, 2.5f * density),
         size = size,
         cornerRadius = cr,
     )

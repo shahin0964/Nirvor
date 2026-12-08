@@ -57,7 +57,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.random.Random
 
-private enum class CarromSubPage { LuckyShot, FreeRewards, Leaderboard, LuckySpin, Tournament, PrimePass }
+private enum class CarromSubPage { LuckyShot, FreeRewards, Leaderboard, LuckySpin, Tournament, PrimePass, WeeklyEvents }
 
 /**
  * Carrom Home Screen built in Nirvor's own clean card design (ToolScaffold + ProfileHeader + HubTabs + GameCard)
@@ -116,6 +116,12 @@ internal fun CarromHome(
             PrimePassScreen(profile) { subPage = null }
             return
         }
+        CarromSubPage.WeeklyEvents -> {
+            ToolScaffold("🏆 সাপ্তাহিক ইভেন্ট", "৭ দিনে নতুন ৫টি চ্যালেঞ্জ", { subPage = null }) {
+                WeeklyEventsView(profile)
+            }
+            return
+        }
         null -> Unit
     }
 
@@ -136,7 +142,6 @@ internal fun CarromHome(
                 "🏠" to "হোম",
                 "👥" to "বন্ধু",
                 "🎒" to "ব্যাগ",
-                "🏆" to "ইভেন্ট" + if (eventsReady > 0) " ${bnNum(eventsReady)}" else "",
                 "🛒" to "শপ" + if (mythicsReady > 0) " ${bnNum(mythicsReady)}" else "",
             ),
             tab,
@@ -159,7 +164,7 @@ internal fun CarromHome(
                     Row(
                         Modifier
                             .weight(1f)
-                            .glossy3D(18f, Color(0xFF92400E).copy(alpha = 0.45f), 0.38f)
+                            .glossy3D(18.r, Color(0xFF92400E).copy(alpha = 0.45f), 0.38f)
                             .clip(RoundedCornerShape(18.r))
                             .background(Brush.verticalGradient(listOf(Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706))))
                             .clickable { subPage = CarromSubPage.PrimePass }
@@ -177,10 +182,10 @@ internal fun CarromHome(
                     Row(
                         Modifier
                             .weight(1f)
-                            .glossy3D(18f, Color(0xFF075985).copy(alpha = 0.45f), 0.34f)
+                            .glossy3D(18.r, Color(0xFF075985).copy(alpha = 0.45f), 0.34f)
                             .clip(RoundedCornerShape(18.r))
                             .background(Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF0369A1))))
-                            .clickable { tab = 3 }
+                            .clickable { subPage = CarromSubPage.WeeklyEvents }
                             .padding(horizontal = 12.r, vertical = 14.r),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
@@ -226,7 +231,6 @@ internal fun CarromHome(
             }
             1 -> FriendsTab(profile, onOnline = { onOnline(CarromMode.Classic) }) { onPlay(CarromMode.Classic, it) }
             2 -> GameInventory(profile)
-            3 -> WeeklyEventsView(profile)
             else -> GameStore(profile)
         }
     }
@@ -274,7 +278,7 @@ private fun QuickTile(emoji: String, title: String, sub: String, badge: Int, mod
         Column(
             Modifier
                 .fillMaxWidth()
-                .glossy3D(18f, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
+                .glossy3D(18.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
                 .clip(RoundedCornerShape(18.r))
                 .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F9))))
                 .border(1.r, C.TodayBorder, RoundedCornerShape(18.r))
@@ -313,7 +317,7 @@ private fun ModeRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .glossy3D(20f, b.copy(alpha = 0.55f), 0.30f)
+            .glossy3D(20.r, b.copy(alpha = 0.55f), 0.30f)
             .clip(RoundedCornerShape(20.r))
             .background(Brush.verticalGradient(listOf(a, b)))
             .clickable(onClick = onClick)
@@ -326,17 +330,7 @@ private fun ModeRow(
             RText(mode.sub, 15, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 2)
         }
         Spacer(Modifier.width(12.r))
-        if (badge != null) {
-            Box(
-                Modifier
-                    .size(58.r)
-                    .clip(RoundedCornerShape(14.r))
-                    .background(Color.Black.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center,
-            ) { RText(badge, 30, FontWeight.Normal, Color.White) }
-        } else {
-            MiniCarromIcon(hasQueen, points, Modifier.size(60.r))
-        }
+        MiniCarromIcon(mode, Modifier.size(64.r))
     }
 }
 
@@ -346,7 +340,7 @@ private fun ShortcutTile(emoji: String, label: String, badge: Int, modifier: Mod
         Column(
             Modifier
                 .fillMaxWidth()
-                .glossy3D(16f, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.45f)
+                .glossy3D(16.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.45f)
                 .clip(RoundedCornerShape(16.r))
                 .background(Brush.verticalGradient(listOf(Color(0xFFF8FAFC), C.CalBg)))
                 .border(1.r, C.TodayBorder, RoundedCornerShape(16.r))
@@ -372,16 +366,57 @@ private fun ShortcutTile(emoji: String, label: String, badge: Int, modifier: Mod
 }
 
 @Composable
-private fun MiniCarromIcon(hasQueen: Boolean, points: Boolean, modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawRoundRect(Color(0xFF78350F), Offset.Zero, Size(w, h), CornerRadius(w * 0.18f))
-        drawRoundRect(Color(0xFFF3D7A5), Offset(w * 0.1f, h * 0.1f), Size(w * 0.8f, h * 0.8f), CornerRadius(w * 0.1f))
-        drawCircle(Color(0xFF1F2937), w * 0.085f, Offset(w * 0.3f, h * 0.35f))
-        drawCircle(Color(0xFFFDE68A), w * 0.085f, Offset(w * 0.7f, h * 0.65f))
-        if (hasQueen) drawCircle(Color(0xFFDC2626), w * 0.09f, Offset(w * 0.5f, h * 0.5f))
-        if (points) drawRect(Color(0xFF22C55E), Offset(w * 0.42f, h * 0.25f), Size(w * 0.16f, h * 0.16f))
+private fun MiniCarromIcon(mode: CarromMode, modifier: Modifier) {
+    val (frameCol, cornerCol, surfaceCol) = when (mode) {
+        CarromMode.DiscPool -> Triple(Color(0xFF1E3A8A), Color(0xFF38BDF8), Color(0xFFF3D7A5))
+        CarromMode.Classic -> Triple(Color(0xFF5B2610), Color(0xFFF59E0B), Color(0xFFF6DFB6))
+        CarromMode.Freestyle -> Triple(Color(0xFF78350F), Color(0xFF22C55E), Color(0xFFF5DEAF))
+        CarromMode.Champions -> Triple(Color(0xFF0F172A), Color(0xFFFACC15), Color(0xFFE2E8F0))
+        CarromMode.Challenge -> Triple(Color(0xFF450A0A), Color(0xFFC084FC), Color(0xFFFDE6C4))
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            // 3D drop shadow + rounded wooden frame
+            drawRoundRect(Color.Black.copy(alpha = 0.32f), Offset(0f, h * 0.08f), Size(w, h), CornerRadius(w * 0.22f))
+            drawRoundRect(frameCol, Offset.Zero, Size(w, h * 0.94f), CornerRadius(w * 0.22f))
+            // Corner bumpers
+            val b = w * 0.2f
+            drawRoundRect(cornerCol, Offset(w * 0.04f, h * 0.04f), Size(b, b * 0.45f), CornerRadius(b * 0.22f))
+            drawRoundRect(cornerCol, Offset(w * 0.96f - b, h * 0.04f), Size(b, b * 0.45f), CornerRadius(b * 0.22f))
+            drawRoundRect(cornerCol, Offset(w * 0.04f, h * 0.90f - b * 0.45f), Size(b, b * 0.45f), CornerRadius(b * 0.22f))
+            drawRoundRect(cornerCol, Offset(w * 0.96f - b, h * 0.90f - b * 0.45f), Size(b, b * 0.45f), CornerRadius(b * 0.22f))
+            // Playing surface
+            val pad = w * 0.12f
+            drawRoundRect(surfaceCol, Offset(pad, pad), Size(w - pad * 2, h * 0.94f - pad * 2), CornerRadius(w * 0.1f))
+            // 4 corner pockets
+            val pr = w * 0.055f
+            for (px in floatArrayOf(pad + pr * 0.9f, w - pad - pr * 0.9f)) {
+                for (py in floatArrayOf(pad + pr * 0.9f, h * 0.94f - pad - pr * 0.9f)) {
+                    drawCircle(Color(0xFF111827), pr, Offset(px, py))
+                }
+            }
+            // Inner baseline & center ring
+            drawCircle(frameCol.copy(alpha = 0.35f), w * 0.16f, Offset(w / 2, h * 0.47f), style = Stroke(w * 0.022f))
+            // 3D coins + striker
+            drawCircle(Color(0xFF1F2937), w * 0.075f, Offset(w * 0.36f, h * 0.36f))
+            drawCircle(Color(0xFF4B5563), w * 0.045f, Offset(w * 0.35f, h * 0.35f))
+            drawCircle(Color(0xFFFEF3C7), w * 0.075f, Offset(w * 0.64f, h * 0.58f))
+            drawCircle(Color(0xFFD97706), w * 0.075f, Offset(w * 0.64f, h * 0.58f), style = Stroke(w * 0.015f))
+            if (mode == CarromMode.Classic) {
+                drawCircle(Color(0xFFDC2626), w * 0.08f, Offset(w * 0.5f, h * 0.47f))
+                drawCircle(Color(0xFFFCA5A5), w * 0.035f, Offset(w * 0.49f, h * 0.46f))
+            }
+            // Striker on bottom baseline
+            drawCircle(Color(0xFF7C3AED), w * 0.09f, Offset(w * 0.5f, h * 0.72f))
+            drawCircle(Color.White, w * 0.045f, Offset(w * 0.5f, h * 0.72f))
+        }
+        if (mode == CarromMode.Champions) {
+            RText("🏆", 26, FontWeight.Normal, Color.White)
+        } else if (mode == CarromMode.Challenge) {
+            RText("⚡", 26, FontWeight.Normal, Color(0xFFFDE047))
+        }
     }
 }
 

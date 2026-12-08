@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +45,10 @@ import com.nirvor.app.ui.r
 import com.nirvor.app.ui.theme.C
 
 /**
- * Per-game inventory: shows only items owned in [profile.game], lets the player equip them,
- * upgrade Aim / Force / Time stats with coins, and claim Mythic items once shards are full.
+ * Per-game inventory:
+ * 1) Auto-preview of the currently equipped item in the active slot.
+ * 2) Compact 3-column grid of owned items — tapping any box equips it immediately.
+ * 3) Inline Aim / Force / Time coin-upgrade panel right below for Strikers & Pens.
  */
 @Composable
 internal fun GameInventory(profile: GameProfile) {
@@ -63,7 +63,10 @@ internal fun GameInventory(profile: GameProfile) {
     }
     var cat by rememberSaveable(game) { mutableStateOf(slots.firstOrNull()?.name.orEmpty()) }
     if (slots.none { it.name == cat } && slots.isNotEmpty()) cat = slots.first().name
-    var preview by remember { mutableStateOf<StoreItem?>(null) }
+
+    val catItems = ownedItems.filter { it.slot.name == cat }
+    val activeSlot = slots.firstOrNull { it.name == cat }
+    val equippedItem = activeSlot?.let { profile.equipped(it) } ?: catItems.firstOrNull()
 
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.r)).background(gameBrush(game)).padding(horizontal = 16.r, vertical = 12.r),
@@ -81,148 +84,116 @@ internal fun GameInventory(profile: GameProfile) {
                 val on = s.name == cat
                 RText(
                     s.titleIn(game),
-                    16,
+                    15,
                     FontWeight.SemiBold,
                     if (on) Color.White else C.StatLabel,
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (on) Color(game.colorB) else Color.White)
                         .border(1.r, if (on) Color.Transparent else C.TodayBorder, RoundedCornerShape(50))
                         .clickable { cat = s.name }
-                        .padding(horizontal = 16.r, vertical = 9.r),
+                        .padding(horizontal = 15.r, vertical = 8.r),
                 )
             }
         }
     }
 
-    ownedItems.filter { it.slot.name == cat }.forEach { item ->
-        InventoryCard(
-            item = item,
-            profile = profile,
-            onPreview = { preview = item },
-            onEquip = {
-                profile.equip(item)
-                Toast.makeText(context, "✅ ${item.name} চালু হয়েছে", Toast.LENGTH_SHORT).show()
-            },
-        ) { stat ->
-            val msg = when (profile.upgradeStat(item, stat)) {
-                BuyResult.Ok -> "⬆️ ${stat.title} আপগ্রেড হয়েছে!"
-                BuyResult.NoMoney -> "🪙 কয়েন কম আছে"
-                BuyResult.Owned -> "✅ সর্বোচ্চ লেভেল হয়ে গেছে"
-                else -> "আপগ্রেড করা যায়নি"
-            }
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    preview?.let { item ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            containerColor = Color(0xFF1B1430),
-            title = {
-                Column {
-                    RText(item.name, 25, FontWeight.Bold, Color.White)
-                    RText(item.rarity.bn, 14, FontWeight.SemiBold, Color(item.rarity.a))
-                }
-            },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(250.r)
-                            .clip(RoundedCornerShape(22.r))
-                            .background(Brush.verticalGradient(listOf(Color(item.rarity.a).copy(alpha = 0.55f), Color(item.rarity.b)))),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SkinPreview(item, game, Modifier.fillMaxWidth().height(250.r))
-                    }
-                    if (item.hasStats) {
-                        val st = profile.statsOf(item)
-                        Spacer(Modifier.height(10.r))
-                        RText(
-                            "🎯 Aim ${bnNum(st.aim)} · 💪 Force ${bnNum(st.force)} · ⏱️ Time ${bnNum(st.time)}",
-                            15,
-                            FontWeight.SemiBold,
-                            Color(0xFFFDE047),
-                            align = TextAlign.Center,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { preview = null }) {
-                    RText("বন্ধ", 18, FontWeight.Bold, Color.White)
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun InventoryCard(
-    item: StoreItem,
-    profile: GameProfile,
-    onPreview: () -> Unit,
-    onEquip: () -> Unit,
-    onUpgrade: (StatKind) -> Unit,
-) {
-    val equipped = profile.equipped(item.slot)?.id == item.id
-    val ra = Color(item.rarity.a)
-    val rb = Color(item.rarity.b)
-    val cardShape = if (item.hasStats) RoundedCornerShape(34.r) else RoundedCornerShape(50)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(Color.White)
-            .border(if (equipped) 2.5.r else 1.r, if (equipped) Color(0xFF22C55E) else C.TodayBorder, cardShape)
-            .padding(horizontal = 14.r, vertical = 12.r),
-    ) {
+    // 1. Top Auto-Preview of Currently Selected/Equipped Item
+    equippedItem?.let { item ->
+        val ra = Color(item.rarity.a)
+        val rb = Color(item.rarity.b)
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(
-                    if (item.hasStats) Modifier.clip(RoundedCornerShape(50)).background(C.CalBg).padding(horizontal = 8.r, vertical = 6.r)
-                    else Modifier
-                ),
+                .clip(RoundedCornerShape(22.r))
+                .background(Brush.horizontalGradient(listOf(ra, rb)))
+                .padding(14.r),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(66.r)
-                    .clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(ra, rb)))
-                    .clickable(onClick = onPreview),
+                    .size(110.r)
+                    .clip(RoundedCornerShape(18.r))
+                    .background(Color.Black.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center,
             ) {
-                SkinPreview(item, profile.game, Modifier.size(66.r))
+                SkinPreview(item, game, Modifier.size(110.r))
             }
-            Spacer(Modifier.width(12.r))
-            Column(Modifier.weight(1f).clickable(onClick = onPreview)) {
-                RText(item.name, 19, FontWeight.Bold, C.Ink)
-                RText(item.rarity.bn + " · 👁️ প্রিভিউ", 13, FontWeight.SemiBold, rb)
+            Spacer(Modifier.width(14.r))
+            Column(Modifier.weight(1f)) {
+                RText("✔ নির্বাচিত", 12, FontWeight.Bold, Color(0xFFBBF7D0))
+                RText(item.name, 22, FontWeight.Bold, Color.White)
+                RText(item.rarity.bn + if (item.boxOnly) " · 📦 মিথিক" else "", 14, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f))
+                if (item.hasStats) {
+                    val st = profile.statsOf(item)
+                    Spacer(Modifier.height(6.r))
+                    RText("🎯${bnNum(st.aim)}  💪${bnNum(st.force)}  ⏱️${bnNum(st.time)}", 15, FontWeight.Bold, Color(0xFFFDE047))
+                }
             }
-            RText(
-                if (equipped) "✔ চলছে" else "ব্যবহার",
-                15,
-                FontWeight.Bold,
-                if (equipped) Color(0xFF166534) else Color.White,
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (equipped) Color(0xFFBBF7D0) else Color(profile.game.colorB))
-                    .clickable(enabled = !equipped, onClick = onEquip)
-                    .padding(horizontal = 16.r, vertical = 8.r),
-            )
         }
-        if (item.hasStats) {
-            val stats = profile.statsOf(item)
-            Spacer(Modifier.height(12.r))
+    }
+
+    // 2. 3-Column Compact Box Grid (Tap = Auto-Select/Equip)
+    catItems.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
+            row.forEach { item ->
+                val isSelected = equippedItem?.id == item.id
+                val ra = Color(item.rarity.a)
+                val rb = Color(item.rarity.b)
+                Box(Modifier.weight(1f)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.r))
+                            .background(Color.White)
+                            .border(if (isSelected) 2.5.r else 1.r, if (isSelected) Color(0xFF22C55E) else C.TodayBorder, RoundedCornerShape(18.r))
+                            .clickable {
+                                profile.equip(item)
+                            }
+                            .padding(8.r),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(62.r)
+                                .clip(RoundedCornerShape(14.r))
+                                .background(Brush.verticalGradient(listOf(ra, rb))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SkinPreview(item, game, Modifier.size(62.r))
+                        }
+                        Spacer(Modifier.height(6.r))
+                        RText(item.name, 13, FontWeight.Bold, C.Ink, maxLines = 1, align = TextAlign.Center)
+                        RText(item.rarity.bn, 11, FontWeight.Medium, rb, maxLines = 1)
+                    }
+                    if (isSelected) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(5.r)
+                                .size(22.r)
+                                .clip(CircleShape)
+                                .background(Color(0xFF22C55E)),
+                            contentAlignment = Alignment.Center,
+                        ) { RText("✓", 13, FontWeight.Bold, Color.White) }
+                    }
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+
+    // 3. Inline Upgrade Panel right below for selected Striker / Pen
+    equippedItem?.takeIf { it.hasStats }?.let { item ->
+        val stats = profile.statsOf(item)
+        GameCard {
+            RText("⬆️ ${item.name} আপগ্রেড করুন", 19, FontWeight.Bold, C.Ink)
+            Spacer(Modifier.height(8.r))
             StatKind.entries.forEach { kind ->
                 val v = stats.value(kind)
                 val maxed = v >= ItemStats.MAX_STAT
                 val cost = ItemStats.upgradeCost(v)
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.r),
+                    Modifier.fillMaxWidth().padding(vertical = 5.r),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RText("${kind.emoji} ${kind.title}", 14, FontWeight.SemiBold, C.Ink, Modifier.width(120.r))
@@ -233,7 +204,7 @@ private fun InventoryCard(
                                     .weight(1f)
                                     .height(8.r)
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (i <= v) Color(profile.game.colorA) else Color(0xFFE5E7EB)),
+                                    .background(if (i <= v) Color(game.colorA) else Color(0xFFE5E7EB)),
                             )
                         }
                     }
@@ -248,7 +219,15 @@ private fun InventoryCard(
                         Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (maxed) Color(0xFFBBF7D0) else Color(0xFFF59E0B))
-                            .clickable(enabled = !maxed) { onUpgrade(kind) }
+                            .clickable(enabled = !maxed) {
+                                val msg = when (profile.upgradeStat(item, kind)) {
+                                    BuyResult.Ok -> "⬆️ ${kind.title} আপগ্রেড হয়েছে!"
+                                    BuyResult.NoMoney -> "🪙 কয়েন কম আছে"
+                                    BuyResult.Owned -> "✅ সর্বোচ্চ লেভেল হয়ে গেছে"
+                                    else -> "আপগ্রেড করা যায়নি"
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            }
                             .padding(horizontal = 10.r, vertical = 5.r),
                     )
                 }

@@ -156,7 +156,7 @@ private fun HubCard(game: GameId, profile: GameProfile, featured: Boolean, onOpe
     Column(
         Modifier
             .fillMaxWidth()
-            .glossy3D(22f, Color(game.colorB).copy(alpha = 0.55f), 0.28f)
+            .glossy3D(22.r, Color(game.colorB).copy(alpha = 0.55f), 0.28f)
             .clip(RoundedCornerShape(22.r))
             .background(gameBrush(game))
             .clickable(onClick = onOpen)
@@ -330,7 +330,7 @@ internal fun ProfileHeader(game: GameId, profile: GameProfile, name: String) {
     Column(
         Modifier
             .fillMaxWidth()
-            .glossy3D(24f, Color(game.colorB).copy(alpha = 0.55f), 0.28f)
+            .glossy3D(24.r, Color(game.colorB).copy(alpha = 0.55f), 0.28f)
             .clip(RoundedCornerShape(24.r))
             .background(gameBrush(game))
             .padding(18.r),

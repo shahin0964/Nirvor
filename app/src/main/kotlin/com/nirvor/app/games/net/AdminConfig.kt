@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class CustomStoreItem(
     val id: String,
+    val game: String = "Carrom",
     val slot: Slot,
     val name: String,
     val imageUrl: String,
@@ -117,6 +118,8 @@ object AdminConfig {
         private set
     var disabledStoreItems by mutableStateOf<Set<String>>(emptySet())
         private set
+    var disabledGames by mutableStateOf<Set<String>>(emptySet())
+        private set
     var customStoreItems by mutableStateOf<List<CustomStoreItem>>(emptyList())
         private set
     var customFlashEvents by mutableStateOf<List<CustomFlashEvent>>(emptyList())
@@ -198,6 +201,12 @@ object AdminConfig {
         }
         disabledStoreItems = disS
 
+        val disG = mutableSetOf<String>()
+        o.optJSONArray("offGames")?.let { arr ->
+            for (i in 0 until arr.length()) disG.add(arr.optString(i))
+        }
+        disabledGames = disG
+
         val cItems = mutableListOf<CustomStoreItem>()
         o.optJSONArray("customItems")?.let { arr ->
             for (i in 0 until arr.length()) {
@@ -207,6 +216,7 @@ object AdminConfig {
                 cItems.add(
                     CustomStoreItem(
                         id = ci.optString("id"),
+                        game = ci.optString("game", "Carrom"),
                         slot = slot,
                         name = ci.optString("name"),
                         imageUrl = ci.optString("url"),
@@ -271,11 +281,13 @@ object AdminConfig {
         storePriceOverrides.forEach { (id, price) -> so.put(id, price) }
         o.put("storePrices", so)
         o.put("offStore", JSONArray(disabledStoreItems.toList()))
+        o.put("offGames", JSONArray(disabledGames.toList()))
         val ciArr = JSONArray()
         customStoreItems.forEach { ci ->
             ciArr.put(
                 JSONObject()
                     .put("id", ci.id)
+                    .put("game", ci.game)
                     .put("slot", ci.slot.name)
                     .put("name", ci.name)
                     .put("url", ci.imageUrl)
@@ -477,6 +489,7 @@ object AdminConfig {
         offArenas: Set<String> = disabledArenas,
         storePrices: Map<String, Int> = storePriceOverrides,
         offStore: Set<String> = disabledStoreItems,
+        offGames: Set<String> = disabledGames,
         cItems: List<CustomStoreItem> = customStoreItems,
         fEvents: List<CustomFlashEvent> = customFlashEvents,
     ) = withContext(Dispatchers.IO) {
@@ -503,6 +516,7 @@ object AdminConfig {
             disabledArenas = offArenas
             storePriceOverrides = storePrices
             disabledStoreItems = offStore
+            disabledGames = offGames
             customStoreItems = cItems
             customFlashEvents = fEvents
         }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -93,6 +94,7 @@ internal fun AdminPanelScreen(onBack: () -> Unit) {
     }
 
     var tab by remember { mutableIntStateOf(0) }
+    var selectedGame by remember { mutableStateOf(GameId.Carrom) }
     var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { AdminConfig.sync(context) }
@@ -103,12 +105,13 @@ internal fun AdminPanelScreen(onBack: () -> Unit) {
             .background(Brush.verticalGradient(listOf(Color(0xFF090D16), AdmBg, Color(0xFF111827))))
             .navigationBarsPadding(),
     ) {
-        // Premium Command Header
+        // Premium Command Header (with statusBarsPadding so it never overlaps phone clock/icons)
         Row(
             Modifier
                 .fillMaxWidth()
                 .background(Brush.horizontalGradient(listOf(Color(0xFF1E1B4B), Color(0xFF0F172A))))
-                .padding(horizontal = 16.r, vertical = 14.r),
+                .statusBarsPadding()
+                .padding(horizontal = 16.r, vertical = 12.r),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -147,6 +150,27 @@ internal fun AdminPanelScreen(onBack: () -> Unit) {
             KpiPill("ইভেন্ট", "${bnNum(AdminConfig.customFlashEvents.count { it.active })} চালু", Color(0xFFC084FC), Modifier.weight(1f))
         }
 
+        // Per-Game Selector Strip (separate admin panel controls for every game)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.r, vertical = 2.r),
+            horizontalArrangement = Arrangement.spacedBy(8.r),
+        ) {
+            GameId.entries.forEach { g ->
+                val activeG = selectedGame == g
+                val isOff = g.name in AdminConfig.disabledGames
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (activeG) AdmGold else AdmCard)
+                        .border(1.r, if (isOff) AdmRed else if (activeG) AdmGold else AdmBorder, RoundedCornerShape(50))
+                        .clickable { selectedGame = g }
+                        .padding(horizontal = 12.r, vertical = 6.r),
+                ) {
+                    RText("${g.emoji} ${g.title}${if (isOff) " 🔧" else ""}", 12, FontWeight.Bold, if (activeG) Color(0xFF0F172A) else Color.White)
+                }
+            }
+        }
+
         // Sleek Scrollable Tabs
         val tabs = listOf("📊 ড্যাশবোর্ড", "🏟️ এরিনা", "🛒 স্টোর", "🏆 ফ্ল্যাশ ইভেন্ট", "🎟️ কোড", "🛡️ প্লেয়ার")
         Row(
@@ -178,12 +202,12 @@ internal fun AdminPanelScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.r),
         ) {
             when (tab) {
-                0 -> AdminNoticeEventsTab(busy) { busy = it }
+                0 -> AdminNoticeEventsTab(selectedGame, busy) { busy = it }
                 1 -> AdminArenasTab(busy) { busy = it }
-                2 -> AdminStoreTab(busy) { busy = it }
+                2 -> AdminStoreTab(selectedGame, busy) { busy = it }
                 3 -> AdminFlashEventsTab(busy) { busy = it }
                 4 -> AdminRedeemTab(busy) { busy = it }
-                else -> AdminModerationTab(busy) { busy = it }
+                else -> AdminModerationTab(selectedGame, busy) { busy = it }
             }
             Spacer(Modifier.height(20.r))
         }
@@ -232,7 +256,7 @@ private fun AdminField(
         onValueChange = onValueChange,
         modifier = modifier,
         singleLine = singleLine,
-        textStyle = LocalTextStyle.current.copy(color = Color.White),
+        textStyle = LocalTextStyle.current.copy(color = Color.White, fontSize = com.nirvor.app.ui.rs(14)),
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         label = { RText(label, 12, FontWeight.Medium, AdmMuted) },
         colors = OutlinedTextFieldDefaults.colors(
@@ -273,11 +297,12 @@ private fun AdminSwitchRow(label: String, checked: Boolean, onCheckedChange: (Bo
 }
 
 @Composable
-private fun AdminNoticeEventsTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
+private fun AdminNoticeEventsTab(selectedGame: GameId, busy: Boolean, setBusy: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var notice by remember(AdminConfig.noticeBanner) { mutableStateOf(AdminConfig.noticeBanner) }
     var maint by remember(AdminConfig.maintenanceMode) { mutableStateOf(AdminConfig.maintenanceMode) }
+    var gameMaint by remember(selectedGame, AdminConfig.disabledGames) { mutableStateOf(selectedGame.name in AdminConfig.disabledGames) }
     var maintMsg by remember(AdminConfig.maintenanceMsg) { mutableStateOf(AdminConfig.maintenanceMsg) }
     var discount by remember(AdminConfig.storeDiscountPct) { mutableStateOf(AdminConfig.storeDiscountPct.toString()) }
     var coinX2 by remember(AdminConfig.coinMultiplier) { mutableStateOf(AdminConfig.coinMultiplier >= 2) }
@@ -299,8 +324,9 @@ private fun AdminNoticeEventsTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
         Spacer(Modifier.height(10.r))
         AdminField(notice, { notice = it }, "লাইভ নোটিশ ব্যানার (ফাঁকা = বন্ধ)", Modifier.fillMaxWidth(), singleLine = false)
         Spacer(Modifier.height(8.r))
-        AdminSwitchRow("🔧 মেইনটেন্যান্স মোড", maint) { maint = it }
-        if (maint) {
+        AdminSwitchRow("🔧 পুরো অ্যাপ মেইনটেন্যান্স মোড", maint) { maint = it }
+        AdminSwitchRow("🔒 শুধু ${selectedGame.title} মেইনটেন্যান্স", gameMaint) { gameMaint = it }
+        if (maint || gameMaint) {
             AdminField(maintMsg, { maintMsg = it }, "মেইনটেন্যান্স মেসেজ", Modifier.fillMaxWidth(), singleLine = false)
             Spacer(Modifier.height(6.r))
         }
@@ -331,11 +357,13 @@ private fun AdminNoticeEventsTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
             scope.launch {
                 setBusy(true)
                 try {
+                    val newOffGames = if (gameMaint) AdminConfig.disabledGames + selectedGame.name else AdminConfig.disabledGames - selectedGame.name
                     AdminConfig.pushConfig(
                         context = context,
                         notice = notice.trim(),
                         maint = maint,
                         maintMsg = maintMsg.trim(),
+                        offGames = newOffGames,
                         discount = discount.toIntOrNull() ?: 0,
                         coinX = if (coinX2) 2 else 1,
                         xpX = if (xpX2) 2 else 1,
@@ -456,11 +484,11 @@ private fun AdminArenasTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun AdminStoreTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
+private fun AdminStoreTab(selectedGame: GameId, busy: Boolean, setBusy: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val items = remember { Stores.of(GameId.Carrom).filter { !it.boxOnly && it.price > 0 } }
-    var prices by remember(AdminConfig.storePriceOverrides) {
+    val items = remember(selectedGame) { Stores.of(selectedGame).filter { !it.boxOnly && it.price > 0 } }
+    var prices by remember(selectedGame, AdminConfig.storePriceOverrides) {
         mutableStateOf(items.associate { it.id to (AdminConfig.storePriceOverrides[it.id] ?: it.price).toString() })
     }
     var disabled by remember(AdminConfig.disabledStoreItems) { mutableStateOf(AdminConfig.disabledStoreItems) }
@@ -470,18 +498,18 @@ private fun AdminStoreTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
     var cUrl by remember { mutableStateOf("") }
     var cPrice by remember { mutableStateOf("1000") }
     var cGems by remember { mutableStateOf(false) }
-    var cSlot by remember { mutableStateOf(Slot.Striker) }
+    var cSlot by remember(selectedGame) { mutableStateOf(Slot.entries.firstOrNull { s -> items.any { it.slot == s } } ?: Slot.Striker) }
     var cAim by remember { mutableStateOf("7") }
     var cForce by remember { mutableStateOf("7") }
     var cTime by remember { mutableStateOf("6") }
 
     AdminCard {
-        RText("🎨 লাইভ কাস্টম স্ট্রাইকার / স্কিন যোগ", 17, FontWeight.Bold, AdmGold)
+        RText("🎨 ${selectedGame.emoji} ${selectedGame.title} — কাস্টম স্কিন যোগ", 16, FontWeight.Bold, AdmGold)
         RText("২৫৬×২৫৬ বা ৫১২×৫১২ স্বচ্ছ PNG/GIF লিংক দিন (APK আপডেট ছাড়াই স্টোরে যাবে)", 12, FontWeight.Normal, AdmMuted, maxLines = 2)
         Spacer(Modifier.height(8.r))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.r)) {
-            listOf(Slot.Striker, Slot.Piece, Slot.Board, Slot.TableBg).forEach { s ->
-                AdminButton(s.titleIn(GameId.Carrom), if (cSlot == s) AdmIndigo else AdmCardAlt, Modifier) { cSlot = s }
+            Slot.entries.filter { s -> items.any { it.slot == s } }.forEach { s ->
+                AdminButton(s.titleIn(selectedGame), if (cSlot == s) AdmIndigo else AdmCardAlt, Modifier) { cSlot = s }
             }
         }
         Spacer(Modifier.height(8.r))
@@ -503,6 +531,7 @@ private fun AdminStoreTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
                 try {
                     val newItem = CustomStoreItem(
                         id = "custom_${System.currentTimeMillis()}",
+                        game = selectedGame.name,
                         slot = cSlot,
                         name = cName.trim(),
                         imageUrl = cUrl.trim(),
@@ -583,7 +612,7 @@ private fun AdminStoreTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
                         prices[item.id] ?: item.price.toString(),
                         { v -> prices = prices + (item.id to v.filter(Char::isDigit).take(6)) },
                         "দাম",
-                        Modifier.width(90.r),
+                        Modifier.width(120.r),
                         number = true,
                     )
                     Spacer(Modifier.width(6.r))
@@ -755,10 +784,10 @@ private fun AdminRedeemTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun AdminModerationTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
+private fun AdminModerationTab(selectedGame: GameId, busy: Boolean, setBusy: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var rows by remember { mutableStateOf<List<Online.LeaderboardRow>>(emptyList()) }
+    var rows by remember(selectedGame) { mutableStateOf<List<Online.LeaderboardRow>>(emptyList()) }
     var banned by remember { mutableStateOf<Set<String>>(emptySet()) }
     var directUid by remember { mutableStateOf("") }
     var giftCoins by remember { mutableStateOf("500") }
@@ -766,11 +795,11 @@ private fun AdminModerationTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
 
     fun reload() {
         scope.launch {
-            rows = Online.fetchLeaderboard(context, GameId.Carrom)
+            rows = Online.fetchLeaderboard(context, selectedGame)
             banned = AdminConfig.listBanned(context)
         }
     }
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(selectedGame) { reload() }
 
     AdminCard {
         RText("🔍 সরাসরি UID দিয়ে অ্যাকশন", 17, FontWeight.Bold, AdmGold)
@@ -848,7 +877,7 @@ private fun AdminModerationTab(busy: Boolean, setBusy: (Boolean) -> Unit) {
                                     setBusy(true)
                                     runCatching {
                                         AdminConfig.setBanned(context, r.uid, !isBan)
-                                        if (!isBan) AdminConfig.removeLeaderboardEntry(context, GameId.Carrom, r.uid)
+                                        if (!isBan) AdminConfig.removeLeaderboardEntry(context, selectedGame, r.uid)
                                         reload()
                                     }
                                     setBusy(false)

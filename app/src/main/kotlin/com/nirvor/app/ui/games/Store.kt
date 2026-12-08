@@ -82,8 +82,7 @@ internal fun GameStore(profile: GameProfile) {
     val context = LocalContext.current
     val game = profile.game
     val items = remember(game, com.nirvor.app.games.net.AdminConfig.customStoreItems) {
-        if (game == GameId.Carrom) Stores.of(game) + com.nirvor.app.games.net.AdminConfig.customStoreItems.map { it.toStoreItem() }
-        else Stores.of(game)
+        Stores.of(game) + com.nirvor.app.games.net.AdminConfig.customStoreItems.filter { it.game == game.name }.map { it.toStoreItem() }
     }
     val slots = remember(game) { Slot.entries.filter { s -> items.any { it.slot == s } } }
     val scope = rememberCoroutineScope()

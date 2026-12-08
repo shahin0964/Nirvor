@@ -93,12 +93,16 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
     val passReady = Hub.TIERS.indices.count { hub.tierReady(it, false) || hub.tierReady(it, true) }
     ToolScaffold(game.title, game.sub, onBack) {
         ProfileHeader(game, profile, shown)
+        val mythicsReady = remember(game, profile.data.shards, profile.data.owned) {
+            Stores.of(game).count { it.boxOnly && !profile.owns(it) && profile.shardCount(it.id) >= it.shardsNeed }
+        }
         HubTabs(
             listOf(
                 "🎮" to "খেলা",
                 "🎁" to "পুরস্কার" + if (gifts > 0) " ${bnNum(gifts)}" else "",
                 "🎉" to "ইভেন্ট" + if (passReady > 0) " ${bnNum(passReady)}" else "",
                 "🛒" to "স্টোর",
+                "🎒" to "ব্যাগ" + if (mythicsReady > 0) " ${bnNum(mythicsReady)}" else "",
                 "📊" to "হিসাব",
             ),
             tab,
@@ -109,6 +113,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
             1 -> RewardsTab(profile)
             2 -> EventPass(profile, java.time.LocalDate.now().toEpochDay())
             3 -> GameStore(profile)
+            4 -> GameInventory(profile)
             else -> ProfileTab(profile)
         }
     }

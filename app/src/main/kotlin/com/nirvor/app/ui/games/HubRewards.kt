@@ -72,6 +72,7 @@ internal fun RewardsTab(profile: GameProfile) {
     DailyCard(profile)
     LuckySpin(profile) { shown = listOf(it) }
     LuckyBoxes(profile) { shown = it }
+    MythicBoxProgress(profile)
     shown?.let { PrizeDialog(it) { shown = null } }
 }
 
@@ -93,7 +94,7 @@ private fun DailyCard(profile: GameProfile) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.r)) {
             for (i in 0 until 7) {
                 val (c, g) = Economy.daily(i + 1)
-                val done = i < todayIn || (i == todayIn && !ready)
+                val done = if (ready) i < todayIn else i <= ((hub.dailyStreak - 1).coerceAtLeast(0) % 7)
                 val now = i == todayIn && ready
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(14.r))
@@ -256,6 +257,53 @@ private fun LuckyBoxes(profile: GameProfile, onOpen: (List<Prize>) -> Unit) {
 private fun clock(ms: Long): String {
     val s = ms / 1000
     return "${bnNum((s / 3600).toInt())}:${bnNum(((s / 60) % 60).toInt()).padStart(2, '০')}:${bnNum((s % 60).toInt()).padStart(2, '০')}"
+}
+
+@Composable
+private fun MythicBoxProgress(profile: GameProfile) {
+    val context = LocalContext.current
+    val game = profile.game
+    val d = profile.data
+    val mythics = remember(game, d.owned) {
+        com.nirvor.app.games.Stores.of(game).filter { it.boxOnly && !profile.owns(it) }
+    }
+    if (mythics.isEmpty()) return
+    GameCard {
+        RText("🧩 মিথিক সংগ্রহ (লাকি বক্স)", 20, FontWeight.Bold, C.Ink)
+        RText("বক্স খুলে পয়েন্ট জমান। প্রতিটি মিথিক আইটেমের পয়েন্ট পূর্ণ হলেই ক্লেইম করে ইনভেন্টরিতে নিন!", 14, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
+        Spacer(Modifier.height(10.r))
+        mythics.forEach { item ->
+            val have = profile.shardCount(item.id)
+            val ready = have >= item.shardsNeed
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.r)
+                    .clip(RoundedCornerShape(14.r))
+                    .background(if (ready) Color(0xFFFFFBEB) else C.CalBg)
+                    .border(1.r, if (ready) Color(0xFFF59E0B) else Color.Transparent, RoundedCornerShape(14.r))
+                    .padding(10.r),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(46.r).clip(RoundedCornerShape(10.r)).background(Color(0xFF1E1B4B)),
+                    contentAlignment = Alignment.Center,
+                ) { SkinPreview(item, game, Modifier.size(46.r)) }
+                Spacer(Modifier.width(10.r))
+                Column(Modifier.weight(1f)) {
+                    RText(item.name, 16, FontWeight.Bold, C.Ink)
+                    RText("🧩 ${bnNum(have)} / ${bnNum(item.shardsNeed)} পয়েন্ট", 13, FontWeight.SemiBold, if (ready) Color(0xFFB45309) else C.StatLabelBn)
+                }
+                if (ready) {
+                    SmallButton("✨ ক্লেইম", Color(0xFFD97706), true) {
+                        if (profile.claimShard(item)) {
+                            Toast.makeText(context, "🎉 ${item.name} ইনভেন্টরিতে যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

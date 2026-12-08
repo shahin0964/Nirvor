@@ -86,8 +86,11 @@ internal fun AccountPanel(player: PlayerProfile, color: Color, subtitle: String 
                 error = e.bn
             } catch (e: IOException) {
                 error = "ইন্টারনেট সংযোগে সমস্যা, আবার চেষ্টা করুন"
+            } catch (e: Exception) {
+                error = "একটি সমস্যা হয়েছে, আবার চেষ্টা করুন"
+            } finally {
+                busy = false
             }
-            busy = false
         }
     }
 

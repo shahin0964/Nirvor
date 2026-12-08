@@ -35,11 +35,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.nirvor.app.games.BotLevel
+import com.nirvor.app.games.GameId
 import com.nirvor.app.games.GameProfile
 import com.nirvor.app.games.GameSound
 import com.nirvor.app.games.MatchEnd
 import com.nirvor.app.games.Outcome
 import com.nirvor.app.games.Reward
+import com.nirvor.app.games.Slot
 import com.nirvor.app.games.net.Session
 import com.nirvor.app.islamic.bnNum
 import com.nirvor.app.ui.PageHeader
@@ -106,7 +108,14 @@ internal fun MatchFrame(
     val me = rival.me
     var leaving by remember(round) { mutableStateOf(false) }
     var reward by remember(round) { mutableStateOf<Reward?>(null) }
-    var clock by remember { mutableIntStateOf(TURN_SECONDS) }
+    val turnSeconds = remember(profile.game, profile.data.itemStats, profile.data.equipped) {
+        when (profile.game) {
+            GameId.Carrom -> 60 + profile.equippedStats(Slot.Striker).time * 6
+            GameId.KolomFight -> 60 + profile.equippedStats(Slot.Pen).time * 6
+            else -> TURN_SECONDS
+        }
+    }
+    var clock by remember { mutableIntStateOf(turnSeconds) }
     val bot = (rival as? Rival.Bot)?.level
     val session = (rival as? Rival.Online)?.session
     val counted = rival !is Rival.Local
@@ -137,7 +146,7 @@ internal fun MatchFrame(
             }
         }
         LaunchedEffect(turn, turns, result == null) {
-            clock = TURN_SECONDS
+            clock = turnSeconds
             while (result == null && clock > 0) {
                 delay(1000)
                 clock--

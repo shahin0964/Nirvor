@@ -192,7 +192,7 @@ private fun DagPaper(profile: GameProfile, match: DagMatch, pieces: List<Color>,
         0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "lines",
     )
     Canvas(
-        modifier.tableTilt(tilt).pointerInput(Unit) {
+        modifier.tableTilt(tilt).pointerInput(match) {
             detectTapGestures { pos ->
                 val g = DagGeo(Size(size.width.toFloat(), size.height.toFloat()))
                 val s = match.state

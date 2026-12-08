@@ -5,6 +5,44 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
+import kotlin.random.Random
+
+enum class StatKind(val title: String, val emoji: String) {
+    Aim("নিশানা (Aim)", "🎯"),
+    Force("শক্তি (Force)", "💪"),
+    Time("সময় (Time)", "⏱️"),
+}
+
+data class ItemStats(val aim: Int = 2, val force: Int = 2, val time: Int = 2) {
+    fun value(kind: StatKind) = when (kind) {
+        StatKind.Aim -> aim
+        StatKind.Force -> force
+        StatKind.Time -> time
+    }
+
+    fun upgraded(kind: StatKind): ItemStats = when (kind) {
+        StatKind.Aim -> copy(aim = (aim + 1).coerceAtMost(MAX_STAT))
+        StatKind.Force -> copy(force = (force + 1).coerceAtMost(MAX_STAT))
+        StatKind.Time -> copy(time = (time + 1).coerceAtMost(MAX_STAT))
+    }
+
+    companion object {
+        const val MAX_STAT = 10
+        fun upgradeCost(current: Int): Int = current * 150
+
+        fun roll(rarity: Rarity, random: Random = Random.Default): ItemStats {
+            val (min, max) = when (rarity) {
+                Rarity.Common -> 1 to 3
+                Rarity.Rare -> 2 to 4
+                Rarity.Epic -> 3 to 6
+                Rarity.Mythic -> 4 to 7
+                Rarity.Legendary -> 5 to 8
+            }
+            fun r() = random.nextInt(min, max + 1)
+            return ItemStats(r(), r(), r())
+        }
+    }
+}
 
 /** Everything saved for one game. */
 data class ProfileData(
@@ -24,6 +62,8 @@ data class ProfileData(
     val dailyDay: Long = 0,
     val dailyStreak: Int = 0,
     val firstWinDay: Long = 0,
+    val itemStats: Map<String, ItemStats> = emptyMap(),
+    val shards: Map<String, Int> = emptyMap(),
 ) {
     val level get() = Economy.levelOf(xp).first
     val xpIn get() = Economy.levelOf(xp).second
@@ -37,7 +77,7 @@ enum class Outcome { Win, Loss, Draw }
 /** What a match gave, for the result window. */
 class Reward(val xp: Int, val coins: Int, val gems: Int, val levelUps: Int, val firstWin: Boolean, val featured: Boolean)
 
-enum class BuyResult { Ok, NoMoney, LowLevel, Owned }
+enum class BuyResult { Ok, NoMoney, LowLevel, Owned, BoxOnly }
 
 /** One game's own data (level, coins, gems, store things). Avatars and the name are shared, see [PlayerProfile]. Main thread only. */
 class GameProfile private constructor(context: Context, val game: GameId) {
@@ -83,8 +123,60 @@ class GameProfile private constructor(context: Context, val game: GameId) {
     fun owns(item: StoreItem): Boolean =
         if (item.slot == Slot.Avatar) player.ownsAvatar(item.id) else item.id in data.owned || Stores.default(game, item.slot)?.id == item.id
 
+    fun statsOf(item: StoreItem): ItemStats {
+        data.itemStats[item.id]?.let { return it }
+        if (Stores.default(game, item.slot)?.id == item.id) return ItemStats(2, 2, 2)
+        return ItemStats(2, 2, 2)
+    }
+
+    fun equippedStats(slot: Slot): ItemStats {
+        val item = equipped(slot) ?: return ItemStats(2, 2, 2)
+        return statsOf(item)
+    }
+
+    fun shardCount(itemId: String): Int = data.shards[itemId] ?: 0
+
+    fun addShard(itemId: String, amount: Int): Int {
+        val d = data
+        val next = (d.shards[itemId] ?: 0) + amount
+        save(d.copy(shards = d.shards + (itemId to next)))
+        return next
+    }
+
+    fun claimShard(item: StoreItem): Boolean {
+        if (!item.boxOnly || owns(item) || shardCount(item.id) < item.shardsNeed) return false
+        val d = data
+        val stats = d.itemStats[item.id] ?: ItemStats.roll(item.rarity)
+        save(
+            d.copy(
+                owned = d.owned + item.id,
+                equipped = d.equipped + (item.slot to item.id),
+                itemStats = if (item.hasStats) d.itemStats + (item.id to stats) else d.itemStats,
+            )
+        )
+        return true
+    }
+
+    fun upgradeStat(item: StoreItem, kind: StatKind): BuyResult {
+        if (!item.hasStats || !owns(item)) return BuyResult.LowLevel
+        val d = data
+        val curStats = statsOf(item)
+        val curVal = curStats.value(kind)
+        if (curVal >= ItemStats.MAX_STAT) return BuyResult.Owned
+        val cost = ItemStats.upgradeCost(curVal)
+        if (d.coins < cost) return BuyResult.NoMoney
+        save(
+            d.copy(
+                coins = d.coins - cost,
+                itemStats = d.itemStats + (item.id to curStats.upgraded(kind)),
+            )
+        )
+        return BuyResult.Ok
+    }
+
     fun buy(item: StoreItem): BuyResult {
         val d = data
+        if (item.boxOnly) return BuyResult.BoxOnly
         if (item.keepable && owns(item)) return BuyResult.Owned
         if (d.level < item.level) return BuyResult.LowLevel
         if ((if (item.gems) d.gems else d.coins) < item.price) return BuyResult.NoMoney
@@ -96,7 +188,10 @@ class GameProfile private constructor(context: Context, val game: GameId) {
                 player.adopt(listOf(item.id), item.id)
                 n
             }
-            else -> n.copy(owned = n.owned + item.id, equipped = n.equipped + (item.slot to item.id))
+            else -> {
+                val stats = if (item.hasStats && item.id !in n.itemStats) n.itemStats + (item.id to ItemStats.roll(item.rarity)) else n.itemStats
+                n.copy(owned = n.owned + item.id, equipped = n.equipped + (item.slot to item.id), itemStats = stats)
+            }
         }
         save(n)
         return BuyResult.Ok
@@ -105,7 +200,11 @@ class GameProfile private constructor(context: Context, val game: GameId) {
     /** A store thing won in a box or the event pass. */
     fun grant(item: StoreItem) {
         if (item.slot == Slot.Avatar) player.adopt(listOf(item.id), null)
-        else if (item.keepable && !owns(item)) save(data.copy(owned = data.owned + item.id))
+        else if (item.keepable && !owns(item)) {
+            val d = data
+            val stats = if (item.hasStats && item.id !in d.itemStats) d.itemStats + (item.id to ItemStats.roll(item.rarity)) else d.itemStats
+            save(d.copy(owned = d.owned + item.id, itemStats = stats))
+        }
     }
 
     fun equip(item: StoreItem) {
@@ -211,6 +310,8 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             .putString("owned", d.owned.joinToString(","))
             .putString("equipped", d.equipped.entries.joinToString(",") { "${it.key.name}=${it.value}" })
             .putString("counters", d.counters.entries.joinToString(",") { "${it.key}=${it.value}" })
+            .putString("itemStats", d.itemStats.entries.joinToString(",") { "${it.key}=${it.value.aim}:${it.value.force}:${it.value.time}" })
+            .putString("shards", d.shards.entries.joinToString(",") { "${it.key}=${it.value}" })
             .putLong("dailyDay", d.dailyDay).putInt("dailyStreak", d.dailyStreak).putLong("firstWin", d.firstWinDay)
             .apply()
     }
@@ -220,6 +321,18 @@ class GameProfile private constructor(context: Context, val game: GameId) {
 
     private fun load(): ProfileData {
         val z = ProfileData()
+        val parsedStats = pairs("itemStats").orEmpty().mapNotNull { (k, v) ->
+            val p = v.split(':')
+            if (p.size == 3) {
+                val a = p[0].toIntOrNull()?.coerceIn(1, ItemStats.MAX_STAT) ?: 2
+                val f = p[1].toIntOrNull()?.coerceIn(1, ItemStats.MAX_STAT) ?: 2
+                val t = p[2].toIntOrNull()?.coerceIn(1, ItemStats.MAX_STAT) ?: 2
+                k to ItemStats(a, f, t)
+            } else null
+        }.toMap()
+        val parsedShards = pairs("shards").orEmpty().mapNotNull { (k, v) ->
+            v.toIntOrNull()?.let { k to it }
+        }.toMap()
         return ProfileData(
             xp = sp.getInt("xp", z.xp),
             coins = sp.getInt("coins", z.coins),
@@ -237,6 +350,8 @@ class GameProfile private constructor(context: Context, val game: GameId) {
             dailyDay = sp.getLong("dailyDay", 0),
             dailyStreak = sp.getInt("dailyStreak", 0),
             firstWinDay = sp.getLong("firstWin", 0),
+            itemStats = parsedStats,
+            shards = parsedShards,
         )
     }
 

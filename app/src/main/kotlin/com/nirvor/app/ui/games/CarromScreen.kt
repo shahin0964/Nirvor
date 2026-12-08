@@ -75,12 +75,13 @@ private class CarromMatch {
 private const val FULL_PULL = 250f
 
 /** Pull → velocity direction and speed; null when too short. */
-private fun aimOf(pull: Offset?): Triple<Double, Double, Double>? {
+private fun aimOf(pull: Offset?, forceStat: Int = 5): Triple<Double, Double, Double>? {
     val p = pull ?: return null
     val len = hypot(p.x, p.y)
     if (len < 14f) return null
     val power = (len / FULL_PULL).coerceAtMost(1f).toDouble()
-    return Triple(-p.x / len.toDouble(), -p.y / len.toDouble(), 160 + power * (Carrom.MAX_SPEED - 160))
+    val maxSpd = Carrom.MAX_SPEED * (0.76 + forceStat.coerceIn(1, 10) * 0.024)
+    return Triple(-p.x / len.toDouble(), -p.y / len.toDouble(), 160 + power * (maxSpd - 160))
 }
 
 @Composable
@@ -165,9 +166,10 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, onExit: () ->
     }
 
     val fits = s.table.free(match.striker.toDouble(), Carrom.baseY(s.turn), Carrom.STRIKER)
+    val strikerStats = profile.equippedStats(Slot.Striker)
 
     fun release() {
-        val aim = aimOf(match.pull)
+        val aim = aimOf(match.pull, strikerStats.force)
         match.pull = null
         if (!myTurn || aim == null || !fits) return
         val shot = Shot.of(match.striker.toDouble(), aim.first, aim.second, aim.third)
@@ -276,7 +278,8 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
             for (i in 0 until Carrom.COINS) if (s.table.on[i]) coin(g, g.at(s.table.x[i], s.table.y[i]), i, coins, 1f, lift, coinStyle)
             if (match.result == null) {
                 val at = g.at(match.striker.toDouble(), Carrom.baseY(s.turn))
-                aimOf(match.pull)?.takeIf { fits }?.let { guide(g, match, it) }
+                val st = profile.equippedStats(Slot.Striker)
+                aimOf(match.pull, st.force)?.takeIf { fits }?.let { guide(g, match, it, st.aim) }
                 striker(g, at, strike, if (fits) 1f else 0.5f, lift, strikerStyle)
                 if (!fits) drawCircle(Color.Red, Carrom.STRIKER.toFloat() * g.k, at, style = Stroke(3f * g.k))
             }
@@ -399,7 +402,7 @@ private fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale:
 }
 
 /** The aim line: to the first coin or cushion, and where that coin would go. */
-private fun DrawScope.guide(g: CarromGeo, match: CarromMatch, aim: Triple<Double, Double, Double>) {
+private fun DrawScope.guide(g: CarromGeo, match: CarromMatch, aim: Triple<Double, Double, Double>, aimStat: Int = 5) {
     val (dx, dy, speed) = aim
     val t = match.state.table
     val x = match.striker.toDouble()
@@ -434,7 +437,7 @@ private fun DrawScope.guide(g: CarromGeo, match: CarromMatch, aim: Triple<Double
         val nx = t.x[hit] - (x + dx * best)
         val ny = t.y[hit] - (y + dy * best)
         val n = hypot(nx, ny)
-        val len = if (match.longAim) 330.0 else 80.0
+        val len = (if (match.longAim) 330.0 else 65.0) * (0.75 + aimStat.coerceIn(1, 10) * 0.12)
         drawLine(Color.White, g.at(t.x[hit], t.y[hit]), g.at(t.x[hit] + nx / n * len, t.y[hit] + ny / n * len), 3.5f * g.k)
     }
     // how hard: a bow behind the striker

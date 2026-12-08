@@ -15,9 +15,9 @@ import kotlin.random.Random
  */
 object Carrom {
     const val SIZE = 740.0
-    const val COIN = 15.9
-    const val STRIKER = 20.6
-    const val POCKET = 24.5
+    const val COIN = 18.6
+    const val STRIKER = 23.6
+    const val POCKET = 27.8
     const val COINS = 19
     const val QUEEN = 18
     const val STRIKER_AT = 19

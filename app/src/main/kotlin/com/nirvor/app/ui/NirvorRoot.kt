@@ -328,6 +328,7 @@ fun NirvorRoot(vm: MainViewModel = viewModel()) {
                         onReminders = { openPage(Page.Reminders) },
                         onHabits = { openPage(Page.Habits) },
                         onNotes = { openPage(Page.Notes) },
+                        onProfile = { openPage(Page.Profile) },
                         onBackup = { openPage(Page.Backup) },
                         onUpdate = { openPage(Page.AppUpdate) },
                     )

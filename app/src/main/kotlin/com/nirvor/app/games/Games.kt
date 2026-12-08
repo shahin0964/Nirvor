@@ -71,8 +71,13 @@ class StoreItem(
     /** Look: which design, trail or effect is drawn (see ui/games/Skins.kt). */
     val style: String = "",
     val rarity: Rarity = Rarity.Common,
+    /** True when this Mythic item can ONLY be unlocked by collecting points from Lucky Boxes. */
+    val boxOnly: Boolean = false,
+    /** Number of Lucky Box points needed to claim when [boxOnly] is true. */
+    val shardsNeed: Int = 0,
 ) {
     val keepable get() = slot != Slot.Power && slot != Slot.Exchange
+    val hasStats get() = slot == Slot.Striker || slot == Slot.Pen
 }
 
 /** Level, XP and reward rules, the same for every game (each game keeps its own numbers). */
@@ -191,6 +196,10 @@ object Stores {
         StoreItem("st_aura", Slot.Striker, "অরা", price = 45, gems = true, level = 4, colors = listOf(0xFF1F1F1F, 0xFFEF4444), style = "aura", rarity = M),
         StoreItem("st_galaxy", Slot.Striker, "গ্যালাক্সি", price = 60, gems = true, level = 5, colors = listOf(0xFF1E1B4B, 0xFF67E8F9), style = "galaxy", rarity = L),
         StoreItem("st_gold", Slot.Striker, "সোনার ড্রাগন", price = 80, gems = true, level = 6, colors = listOf(0xFFF2B705, 0xFF7A5600), style = "dragon", rarity = L),
+        StoreItem("st_m_phoenix", Slot.Striker, "ফিনিক্স অগ্নি", colors = listOf(0xFF991B1B, 0xFFFDE047), style = "aura", rarity = M, boxOnly = true, shardsNeed = 5),
+        StoreItem("st_m_thunder", Slot.Striker, "বজ্র-স্ট্রাইকার", colors = listOf(0xFF0F172A, 0xFF38BDF8), style = "orchid", rarity = M, boxOnly = true, shardsNeed = 7),
+        StoreItem("st_m_void", Slot.Striker, "মহাকাশ ভয়েড", colors = listOf(0xFF2E1065, 0xFFF472B6), style = "galaxy", rarity = M, boxOnly = true, shardsNeed = 10),
+        StoreItem("st_m_emperor", Slot.Striker, "সম্রাট মুকুট", colors = listOf(0xFFB45309, 0xFFFEF08A), style = "dragon", rarity = M, boxOnly = true, shardsNeed = 12),
 
         StoreItem("cc_classic", Slot.Piece, "সাদা-কালো", colors = listOf(0xFFF3E3C3, 0xFF2B2622), style = "rings"),
         StoreItem("cc_sea", Slot.Piece, "আকাশি-নেভি", price = 250, colors = listOf(0xFF9BD8FF, 0xFF15305E), style = "rings", rarity = R),
@@ -237,6 +246,7 @@ object Stores {
         StoreItem("pc_ruby", Slot.Piece, "চুনি-পান্না", price = 25, gems = true, level = 3, colors = listOf(0xFFE0115F, 0xFF12A66A), style = "gem", rarity = M),
         StoreItem("pc_star", Slot.Piece, "তারকা", price = 40, gems = true, level = 4, colors = listOf(0xFFFACC15, 0xFF6366F1), style = "star", rarity = M),
         StoreItem("pc_royal", Slot.Piece, "সোনা-রুপা", price = 50, gems = true, level = 5, colors = listOf(0xFFE5A900, 0xFFB9C0CA), style = "gem", rarity = L),
+        StoreItem("pc_m_crystal", Slot.Piece, "মিথিক স্ফটিক", colors = listOf(0xFFF43F5E, 0xFF38BDF8), style = "star", rarity = M, boxOnly = true, shardsNeed = 6),
 
         StoreItem("gt_none", Slot.Trail, "ট্রেইল নেই", style = "none"),
         StoreItem("gt_comet", Slot.Trail, "ধূমকেতু", price = 250, colors = listOf(0xFFFFFFFF, 0xFF93C5FD), style = "comet", rarity = R),
@@ -269,6 +279,7 @@ object Stores {
         StoreItem("bp_dragon", Slot.Piece, "ড্রাগন-মুরগি", "🐲🐔", 25, gems = true, level = 3, rarity = M),
         StoreItem("bp_fox", Slot.Piece, "শেয়াল-হাঁস", "🦊🦆", 40, gems = true, level = 4, rarity = M),
         StoreItem("bp_trex", Slot.Piece, "ডাইনোসর-ডিম", "🦖🥚", 70, gems = true, level = 5, rarity = L),
+        StoreItem("bp_m_phoenix", Slot.Piece, "ফিনিক্স-ময়ূর", "🐦‍🔥🦚", rarity = M, boxOnly = true, shardsNeed = 7),
 
         StoreItem("bf_none", Slot.Fx, "ইফেক্ট নেই", style = "none"),
         StoreItem("bf_claw", Slot.Fx, "থাবা", price = 300, colors = listOf(0xFFFFFFFF, 0xFFEF4444), style = "burst", rarity = R),
@@ -295,6 +306,8 @@ object Stores {
         StoreItem("pn_marker", Slot.Pen, "মার্কার", price = 600, level = 2, colors = listOf(0xFF22C55E, 0xFF111827), rarity = E),
         StoreItem("pn_fountain", Slot.Pen, "ফাউন্টেন পেন", price = 25, gems = true, level = 3, colors = listOf(0xFF111827, 0xFFE5A900), rarity = M),
         StoreItem("pn_gold", Slot.Pen, "সোনার কলম", price = 50, gems = true, level = 4, colors = listOf(0xFFF2B705, 0xFF8A5A00), rarity = L),
+        StoreItem("pn_m_laser", Slot.Pen, "লেজার পেন", colors = listOf(0xFF0F172A, 0xFFF43F5E), rarity = M, boxOnly = true, shardsNeed = 6),
+        StoreItem("pn_m_dragon", Slot.Pen, "ড্রাগন পেন", colors = listOf(0xFF7C2D12, 0xFFFDE047), rarity = M, boxOnly = true, shardsNeed = 10),
 
         StoreItem("kt_none", Slot.Trail, "ট্রেইল নেই", style = "none"),
         StoreItem("kt_ink", Slot.Trail, "কালির দাগ", price = 300, colors = listOf(0xFF93C5FD, 0xFF1E3A8A), style = "comet", rarity = R),
@@ -329,6 +342,7 @@ object Stores {
         StoreItem("ls_rope", Slot.Line, "রশি", price = 600, level = 2, style = "rope", rarity = E),
         StoreItem("ls_neon", Slot.Line, "নিয়ন", price = 35, gems = true, level = 3, style = "neon", rarity = M),
         StoreItem("ls_gold", Slot.Line, "সোনার সুতো", price = 60, gems = true, level = 5, style = "gold", rarity = L),
+        StoreItem("ls_m_plasma", Slot.Line, "মিথিক প্লাজমা", style = "neon", rarity = M, boxOnly = true, shardsNeed = 5),
 
         StoreItem("df_none", Slot.Fx, "ইফেক্ট নেই", style = "none"),
         StoreItem("df_pop", Slot.Fx, "পপ", price = 300, colors = listOf(0xFFFFFFFF, 0xFF22C55E), style = "burst", rarity = R),

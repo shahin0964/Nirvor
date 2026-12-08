@@ -96,7 +96,12 @@ object Online {
                 throw AuthException(reason)
             }
             if (code !in 200..299) throw if (code in 401..403) DeniedException() else IOException("sign-in $code")
-            return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val raw = c.inputStream.bufferedReader().use { it.readText() }
+            return try {
+                JSONObject(raw)
+            } catch (e: org.json.JSONException) {
+                throw IOException("সার্ভার থেকে সঠিক উত্তর আসেনি", e)
+            }
         } finally {
             c.disconnect()
         }

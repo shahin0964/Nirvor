@@ -73,6 +73,7 @@ fun MoreScreen(
     onReminders: () -> Unit,
     onHabits: () -> Unit,
     onNotes: () -> Unit,
+    onProfile: () -> Unit,
     onBackup: () -> Unit,
     onUpdate: () -> Unit,
 ) {
@@ -89,6 +90,7 @@ fun MoreScreen(
         item { MenuRow(Glyph.Note, C.NotesIconA, C.NotesIconB, "Quick Notes", "নোট", onNotes) }
 
         item { SectionLabel("অ্যাপ ও সিস্টেম") }
+        item { MenuRow(Glyph.Person, Color(0xFF7C3AED), Color(0xFF5B21B6), "Profile", "পুরো অ্যাপের প্রোফাইল, ছবি ও অ্যাকাউন্ট", onProfile) }
         item { MenuRow(Glyph.Folder, Color(0xFF0D9488), Color(0xFF0F766E), "Backup & Restore", "অফলাইন ও গুগল ড্রাইভ ব্যাকআপ", onBackup) }
         item { MenuRow(Glyph.Refresh, Color(0xFF2563EB), Color(0xFF1D4ED8), "App Update (OTA)", "নতুন ভার্সন আপডেট ও রিলিজ নোট", onUpdate) }
     }

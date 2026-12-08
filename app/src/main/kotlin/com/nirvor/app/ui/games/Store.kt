@@ -89,11 +89,20 @@ internal fun GameStore(profile: GameProfile) {
             Toast.makeText(context, "✅ ${item.name} চালু হয়েছে", Toast.LENGTH_SHORT).show()
             return
         }
+        if (item.boxOnly) {
+            if (profile.claimShard(item)) {
+                Toast.makeText(context, "🎉 ${item.name} ইনভেন্টরিতে যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "📦 এটি শুধু লাকি বক্সের পয়েন্ট (${bnNum(profile.shardCount(item.id))}/${bnNum(item.shardsNeed)}) দিয়ে পাওয়া যাবে", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         val msg = when (profile.buy(item)) {
             BuyResult.Ok -> "✅ ${item.name} কেনা হয়েছে"
             BuyResult.NoMoney -> if (item.gems) "জেম কম আছে" else "কয়েন কম আছে"
             BuyResult.LowLevel -> "লেভেল ${bnNum(item.level)} লাগবে"
             BuyResult.Owned -> "আগেই কেনা আছে"
+            BuyResult.BoxOnly -> "📦 এটি শুধু লাকি বক্স থেকে পাওয়া যাবে"
         }
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
@@ -137,7 +146,9 @@ internal fun GameStore(profile: GameProfile) {
     demo?.let { item ->
         val owned = item.keepable && profile.owns(item)
         val used = owned && profile.equipped(item.slot)?.id == item.id
-        val locked = !owned && d.level < item.level
+        val locked = !owned && !item.boxOnly && d.level < item.level
+        val shards = profile.shardCount(item.id)
+        val canClaim = item.boxOnly && !owned && shards >= item.shardsNeed
         AlertDialog(
             onDismissRequest = { demo = null },
             containerColor = Color(0xFF1B1430),
@@ -160,10 +171,24 @@ internal fun GameStore(profile: GameProfile) {
                     }
                     Spacer(Modifier.height(12.r))
                     RText(describe(item, game), 16, FontWeight.Normal, Color.White.copy(alpha = 0.85f), maxLines = 3, align = TextAlign.Center)
+                    if (item.hasStats) {
+                        Spacer(Modifier.height(8.r))
+                        if (owned) {
+                            val st = profile.statsOf(item)
+                            RText("🎯 Aim ${bnNum(st.aim)} · 💪 Force ${bnNum(st.force)} · ⏱️ Time ${bnNum(st.time)}", 15, FontWeight.SemiBold, Color(0xFFFDE047), align = TextAlign.Center)
+                        } else {
+                            RText("🎯 Aim · 💪 Force · ⏱️ Time (র‍্যান্ডম বেস, ইনভেন্টরিতে কয়েন দিয়ে আপগ্রেড)", 14, FontWeight.Medium, Color(0xFFFDE047), maxLines = 2, align = TextAlign.Center)
+                        }
+                    }
+                    if (item.boxOnly && !owned) {
+                        Spacer(Modifier.height(6.r))
+                        RText("📦 শুধু লাকি বক্স · 🧩 ${bnNum(shards)} / ${bnNum(item.shardsNeed)} পয়েন্ট", 15, FontWeight.Bold, Color(0xFFFDA4AF), align = TextAlign.Center)
+                    }
                 }
             },
             confirmButton = {
-                TextButton(enabled = !used && !locked, onClick = {
+                val enabled = !used && !locked && (!item.boxOnly || owned || canClaim)
+                TextButton(enabled = enabled, onClick = {
                     demo = null
                     act(item)
                 }) {
@@ -171,10 +196,12 @@ internal fun GameStore(profile: GameProfile) {
                         when {
                             used -> "✔ চলছে"
                             owned -> "ব্যবহার করুন"
+                            canClaim -> "✨ ক্লেইম করুন"
+                            item.boxOnly -> "📦 লাকি বক্সে পাবেন"
                             locked -> "🔒 লেভেল ${bnNum(item.level)}"
                             else -> "কিনুন · ${price(item)}"
                         },
-                        19, FontWeight.Bold, if (used || locked) Color.White.copy(alpha = 0.5f) else Color(0xFF4ADE80),
+                        19, FontWeight.Bold, if (!enabled) Color.White.copy(alpha = 0.5f) else Color(0xFF4ADE80),
                     )
                 }
             },
@@ -219,7 +246,9 @@ private fun SkinCard(item: StoreItem, profile: GameProfile, modifier: Modifier, 
     val d = profile.data
     val owned = item.keepable && profile.owns(item)
     val used = owned && profile.equipped(item.slot)?.id == item.id
-    val locked = !owned && d.level < item.level
+    val locked = !owned && !item.boxOnly && d.level < item.level
+    val shards = profile.shardCount(item.id)
+    val canClaim = item.boxOnly && !owned && shards >= item.shardsNeed
     val ra = Color(item.rarity.a)
     val rb = Color(item.rarity.b)
     Column(
@@ -234,7 +263,7 @@ private fun SkinCard(item: StoreItem, profile: GameProfile, modifier: Modifier, 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         RText(item.name, 17, FontWeight.Bold, Color.White, align = TextAlign.Center)
-        RText(item.rarity.bn, 12, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
+        RText(if (item.boxOnly) "${item.rarity.bn} · 📦 বক্স" else item.rarity.bn, 12, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
         Spacer(Modifier.height(6.r))
         Box(
             Modifier.fillMaxWidth().height(120.r).clip(RoundedCornerShape(14.r)).background(Color.Black.copy(alpha = 0.18f)),
@@ -244,19 +273,25 @@ private fun SkinCard(item: StoreItem, profile: GameProfile, modifier: Modifier, 
             if (locked) RText("🔒", 34, FontWeight.Normal, Color.White)
         }
         if (item.slot == Slot.Power) RText("আছে ${bnNum(d.counter(item.counter))}", 13, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.padding(top = 4.r))
+        if (item.hasStats && owned) {
+            val st = profile.statsOf(item)
+            RText("🎯${bnNum(st.aim)} 💪${bnNum(st.force)} ⏱️${bnNum(st.time)}", 12, FontWeight.SemiBold, Color(0xFFFDE047), Modifier.padding(top = 4.r))
+        }
         Spacer(Modifier.height(8.r))
         RText(
             when {
                 used -> "✔ চলছে"
                 owned -> "ব্যবহার করুন"
+                canClaim -> "✨ ক্লেইম (${bnNum(shards)}/${bnNum(item.shardsNeed)})"
+                item.boxOnly -> "🧩 ${bnNum(shards)} / ${bnNum(item.shardsNeed)}"
                 locked -> "লেভেল ${bnNum(item.level)}"
                 else -> price(item)
             },
             15,
             FontWeight.Bold,
-            if (used) Color(0xFF166534) else if (item.gems && !owned) Color(0xFF4C1D95) else C.Ink,
+            if (used) Color(0xFF166534) else if (canClaim) Color(0xFF991B1B) else if (item.gems && !owned) Color(0xFF4C1D95) else C.Ink,
             Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-                .background(if (used) Color(0xFFBBF7D0) else Color.White.copy(alpha = 0.92f))
+                .background(if (used) Color(0xFFBBF7D0) else if (canClaim) Color(0xFFFDE047) else Color.White.copy(alpha = 0.92f))
                 .padding(vertical = 7.r),
             align = TextAlign.Center,
         )

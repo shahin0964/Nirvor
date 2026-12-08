@@ -231,15 +231,15 @@ internal fun CarromHome(
                             .clip(RoundedCornerShape(18.r))
                             .background(Brush.verticalGradient(listOf(Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706))))
                             .clickable { subPage = CarromSubPage.PrimePass }
-                            .padding(horizontal = 12.r, vertical = 14.r),
+                            .padding(horizontal = 10.r, vertical = 10.r),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        RText("👑", 24, FontWeight.Normal, C.Ink)
-                        Spacer(Modifier.width(8.r))
+                        RText("👑", 22, FontWeight.Normal, C.Ink)
+                        Spacer(Modifier.width(6.r))
                         Column {
-                            RText("ক্যারাম পাস" + if (passReady > 0) " (${bnNum(passReady)})" else "", 16, FontWeight.Bold, Color(0xFF451A03))
-                            RText("${bnNum(primePass.daysLeftInSeason())} দিন · ৫০ টায়ার", 12, FontWeight.SemiBold, Color(0xFF78350F))
+                            RText("ক্যারাম পাস" + if (passReady > 0) " (${bnNum(passReady)})" else "", 15, FontWeight.Bold, Color(0xFF451A03))
+                            RText("${bnNum(primePass.daysLeftInSeason())} দিন · ৫০ টায়ার", 11, FontWeight.SemiBold, Color(0xFF78350F))
                         }
                     }
                     Row(
@@ -249,24 +249,36 @@ internal fun CarromHome(
                             .clip(RoundedCornerShape(18.r))
                             .background(Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF0369A1))))
                             .clickable { subPage = CarromSubPage.WeeklyEvents }
-                            .padding(horizontal = 12.r, vertical = 14.r),
+                            .padding(horizontal = 10.r, vertical = 10.r),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        RText("🏆", 24, FontWeight.Normal, Color.White)
-                        Spacer(Modifier.width(8.r))
+                        RText("🏆", 22, FontWeight.Normal, Color.White)
+                        Spacer(Modifier.width(6.r))
                         Column {
-                            RText("সাপ্তাহিক ইভেন্ট" + if (eventsReady > 0) " (${bnNum(eventsReady)})" else "", 16, FontWeight.Bold, Color.White)
-                            RText("${bnNum(carromEvents.daysLeftInWeek())} দিন · ৫ চ্যালেঞ্জ", 12, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f))
+                            RText("সাপ্তাহিক ইভেন্ট" + if (eventsReady > 0) " (${bnNum(eventsReady)})" else "", 15, FontWeight.Bold, Color.White)
+                            RText("${bnNum(carromEvents.daysLeftInWeek())} দিন · ৫ চ্যালেঞ্জ", 11, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f))
                         }
                     }
                 }
 
-                // ── 5 Carrom Game Modes (Large Nirvor Cards) ──
-                GameCard {
-                    RText("🎯 খেলার মোড বেছে নিন", 22, FontWeight.Bold, C.Ink)
-                    Spacer(Modifier.height(12.r))
-                    Column(verticalArrangement = Arrangement.spacedBy(12.r)) {
+                // ── 6 Carrom Modes centered (no white card) + Left/Right Round Overlay Icons ──
+                Box(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.align(Alignment.TopStart).padding(top = 6.r),
+                        verticalArrangement = Arrangement.spacedBy(12.r),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        SideRoundIcon("🎡", "স্পিন", if (hub.freeSpin()) 1 else 0) { subPage = CarromSubPage.LuckySpin }
+                        SideRoundIcon("🎬", "ফ্রি কয়েন", 0) {
+                            Toast.makeText(context, "⏳ শীঘ্রই আসছে!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    Column(
+                        Modifier.fillMaxWidth(0.70f).align(Alignment.TopCenter),
+                        verticalArrangement = Arrangement.spacedBy(6.r),
+                    ) {
                         ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { arenaMode = CarromMode.DiscPool }
                         ModeRow(CarromMode.Classic, Color(0xFF16A34A), Color(0xFF15803D), hasQueen = true) { arenaMode = CarromMode.Classic }
                         ModeRow(CarromMode.Freestyle, Color(0xFFF59E0B), Color(0xFFD97706), points = true) { arenaMode = CarromMode.Freestyle }
@@ -274,22 +286,14 @@ internal fun CarromHome(
                         ModeRow(CarromMode.Challenge, Color(0xFF4F46E5), Color(0xFF3730A3), badge = "⚡") { arenaMode = CarromMode.Challenge }
                         ModeRow(CarromMode.Offline, Color(0xFF0D9488), Color(0xFF0F766E), hasQueen = true) { onPlay(CarromMode.Offline, Rival.Local) }
                     }
-                }
 
-                // ── Quick Shortcuts Grid (Lucky Spin, Free Coin, Notifications, Settings) ──
-                GameCard {
-                    RText("⚡ দ্রুত অপশন", 21, FontWeight.Bold, C.Ink)
-                    Spacer(Modifier.height(12.r))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
-                        ShortcutTile("🎡", "লাকি স্পিন", if (hub.freeSpin()) 1 else 0, Modifier.weight(1f)) { subPage = CarromSubPage.LuckySpin }
-                        ShortcutTile("🎬", "ফ্রি কয়েন", 0, Modifier.weight(1f)) {
-                            Toast.makeText(context, "⏳ শীঘ্রই আসছে!", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    Spacer(Modifier.height(10.r))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.r)) {
-                        ShortcutTile("📩", "নোটিফিকেশন", gifts + passReady + mythicsReady, Modifier.weight(1f)) { showInbox = true }
-                        ShortcutTile("⚙️", "সেটিংস", 0, Modifier.weight(1f)) { showSettings = true }
+                    Column(
+                        Modifier.align(Alignment.TopEnd).padding(top = 6.r),
+                        verticalArrangement = Arrangement.spacedBy(12.r),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        SideRoundIcon("⚙️", "সেটিংস", 0) { showSettings = true }
+                        SideRoundIcon("📩", "ইনবক্স", inboxCount) { showInbox = true }
                     }
                 }
             }
@@ -397,28 +401,65 @@ private fun TopQuickRow(dailyReady: Boolean, luckyReady: Boolean, onFreeRewards:
 }
 
 @Composable
+private fun SideRoundIcon(emoji: String, label: String, badge: Int, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+        Box {
+            Box(
+                Modifier
+                    .size(44.r)
+                    .glossy3D(22.r, Color(0xFF92400E).copy(alpha = 0.4f), 0.5f)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFFEF3C7))))
+                    .border(1.5.r, Color(0xFFF59E0B), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                RText(emoji, 20, FontWeight.Normal, C.Ink)
+            }
+            if (badge > 0) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(Color(0xFFEF4444))
+                        .padding(horizontal = 5.r, vertical = 1.r),
+                ) { RText(bnNum(badge), 9, FontWeight.Bold, Color.White) }
+            }
+        }
+        Spacer(Modifier.height(2.r))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.45f))
+                .padding(horizontal = 6.r, vertical = 1.r),
+        ) {
+            RText(label, 9, FontWeight.Bold, Color.White)
+        }
+    }
+}
+
+@Composable
 private fun QuickTile(iconRes: Int, title: String, sub: String, badge: Int, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .glossy3D(18.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
-                .clip(RoundedCornerShape(18.r))
+                .glossy3D(16.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
+                .clip(RoundedCornerShape(16.r))
                 .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F9))))
-                .border(1.r, C.TodayBorder, RoundedCornerShape(18.r))
+                .border(1.r, C.TodayBorder, RoundedCornerShape(16.r))
                 .clickable(onClick = onClick)
-                .padding(vertical = 12.r, horizontal = 6.r),
+                .padding(vertical = 8.r, horizontal = 4.r),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = title,
-                modifier = Modifier.height(62.r).fillMaxWidth(),
+                modifier = Modifier.height(48.r).fillMaxWidth(),
                 contentScale = ContentScale.Fit,
             )
-            Spacer(Modifier.height(5.r))
-            RText(title, 15, FontWeight.Bold, C.Ink, maxLines = 1)
-            RText(sub, 13, FontWeight.SemiBold, Color(0xFFD97706), maxLines = 1)
+            Spacer(Modifier.height(3.r))
+            RText(title, 13, FontWeight.Bold, C.Ink, maxLines = 1)
+            RText(sub, 11, FontWeight.SemiBold, Color(0xFFD97706), maxLines = 1)
         }
         if (badge > 0) {
             Box(
@@ -466,10 +507,9 @@ private fun ModeRow(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
         )
-        Column(Modifier.fillMaxWidth(0.62f).padding(start = 18.r, end = 6.r)) {
-            RText(mode.title, 20, FontWeight.Bold, Color.White)
-            Spacer(Modifier.height(2.r))
-            RText(mode.sub, 13, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 2)
+        Column(Modifier.fillMaxWidth(0.62f).padding(start = 12.r, end = 4.r)) {
+            RText(mode.title, 16, FontWeight.Bold, Color.White)
+            RText(mode.sub, 10, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 1)
         }
     }
 }

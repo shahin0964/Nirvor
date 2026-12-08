@@ -59,6 +59,7 @@ import com.nirvor.app.islamic.bnNum
 import com.nirvor.app.ui.RText
 import com.nirvor.app.R
 import com.nirvor.app.ui.r
+import com.nirvor.app.ui.tools.RoundButton
 import com.nirvor.app.ui.tools.ToolScaffold
 
 internal val CoinInk = Color(0xFF8A5A00)
@@ -315,27 +316,6 @@ private fun EventsTab(player: PlayerProfile, profiles: Map<GameId, GameProfile>,
     }
     Events.weekly(day).forEach { MissionCard(it, log, profiles.getValue(it.game)) }
     GameCard {
-        var redeemText by remember { mutableStateOf("") }
-        var redeeming by remember { mutableStateOf(false) }
-        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
-        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
-        Spacer(Modifier.height(8.r))
-        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
-        Spacer(Modifier.height(8.r))
-        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
-            scope.launch {
-                redeeming = true
-                val res = runCatching {
-                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
-                    AdminConfig.redeemCode(context, target, redeemText)
-                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
-                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
-                if (res.startsWith("🎉")) redeemText = ""
-                redeeming = false
-            }
-        }
-    }
-    GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RText("🎁", 36, FontWeight.Normal, C.Ink)
             Spacer(Modifier.width(14.r))
@@ -352,27 +332,6 @@ private fun EventsTab(player: PlayerProfile, profiles: Map<GameId, GameProfile>,
 @Composable
 private fun MissionCard(m: Mission, log: EventLog, profile: GameProfile) {
     val now = log.of(m)
-    GameCard {
-        var redeemText by remember { mutableStateOf("") }
-        var redeeming by remember { mutableStateOf(false) }
-        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
-        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
-        Spacer(Modifier.height(8.r))
-        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
-        Spacer(Modifier.height(8.r))
-        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
-            scope.launch {
-                redeeming = true
-                val res = runCatching {
-                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
-                    AdminConfig.redeemCode(context, target, redeemText)
-                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
-                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
-                if (res.startsWith("🎉")) redeemText = ""
-                redeeming = false
-            }
-        }
-    }
     GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RText(m.game.emoji, 32, FontWeight.Normal, C.Ink)

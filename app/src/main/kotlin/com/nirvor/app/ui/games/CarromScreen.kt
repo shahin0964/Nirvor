@@ -103,6 +103,8 @@ fun CarromScreen(
     name: String,
     rival: Rival,
     mode: CarromMode = CarromMode.Classic,
+    arenaId: String? = null,
+    arenaPrize: Int = 0,
     onResult: ((Boolean) -> Unit)? = null,
     onExit: () -> Unit,
 ) {
@@ -170,7 +172,7 @@ fun CarromScreen(
             m.result?.let { end ->
                 if (rival !is Rival.Local) {
                     val won = end.winner == me
-                    events.recordMatch(won, hadFoul, m.state.cover == me, mode, primePass)
+                    events.recordMatch(won, hadFoul, m.state.cover == me, mode, primePass, arenaId)
                     primePass.addSeasonPoints(if (won) 35 else 15)
                 }
             }
@@ -244,6 +246,7 @@ fun CarromScreen(
             }
         },
         sound = sound,
+        arenaPrize = arenaPrize,
         onForceEnd = { if (match.result == null) match.result = it },
         onAgain = { round++ },
         onExit = {

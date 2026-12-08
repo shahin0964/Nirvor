@@ -42,6 +42,11 @@ enum class CarromChallenge(
     QueenStreak("Queen Streak", "রানি পকেট করুন", 4, 300, 5, 1),
     LastCoin("Last Coin Challenge", "ম্যাচ ফিনিশ করে জিতুন", 3, 260, 4),
     Survival("Carrom Survival", "কমপক্ষে ৫টি ম্যাচ শেষ করুন", 5, 250, 4),
+    ArenaExplorer("Arena Explorer", "যেকোনো এরিনায় ৩টি ম্যাচ জিতুন", 3, 400, 5, 1),
+    DhakaCoxsMaster("Club & Beach Master", "ঢাকা বা কক্সবাজার এরিনায় ২টি ম্যাচ জিতুন", 2, 350, 4),
+    MidArenaChamp("Mid Arena Champion", "সিলেট–সোনারগাঁও এরিনায় ২টি ম্যাচ জিতুন", 2, 800, 8, 1),
+    HighRoller("High Roller", "উচ্চ এরিনায় (পদ্মা+) ম্যাচ জিতুন", 1, 2000, 15, 1),
+    ArenaConqueror("Arena Conqueror", "যেকোনো এরিনায় ৫টি ম্যাচ খেলুন", 5, 500, 6, 1),
 }
 
 /**
@@ -169,9 +174,13 @@ class CarromEvents private constructor(context: Context) {
         queenCovered: Boolean,
         mode: CarromMode,
         primePass: PrimePass,
+        arenaId: String? = null,
     ) {
         ensureWeek()
         addProgress(CarromChallenge.Survival, 1)
+        if (arenaId != null) {
+            addProgress(CarromChallenge.ArenaConqueror, 1)
+        }
         if (mode == CarromMode.Challenge || mode == CarromMode.Freestyle) {
             addProgress(CarromChallenge.SpeedCarrom, 1)
         }
@@ -187,6 +196,14 @@ class CarromEvents private constructor(context: Context) {
             addProgress(CarromChallenge.CleanBoard, 1)
             addProgress(CarromChallenge.LastCoin, 1)
             addProgress(CarromChallenge.StrikerMaster, 1)
+            if (arenaId != null) {
+                addProgress(CarromChallenge.ArenaExplorer, 1)
+                when (arenaId) {
+                    "dhaka", "coxs" -> addProgress(CarromChallenge.DhakaCoxsMaster, 1)
+                    "sylhet", "barishal", "sundarban", "mahasthan", "sonargaon" -> addProgress(CarromChallenge.MidArenaChamp, 1)
+                    "padma", "bandarban", "diamond", "elite", "thunder", "grand", "empire", "legends" -> addProgress(CarromChallenge.HighRoller, 1)
+                }
+            }
             if (queenCovered) addProgress(CarromChallenge.QueenMaster, 1)
             if (!hadFoul) addProgress(CarromChallenge.NoFoul, 1)
             primePass.recordMission("wins", 1)

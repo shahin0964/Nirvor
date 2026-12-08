@@ -1,7 +1,11 @@
 package com.nirvor.app.ui.games
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.nirvor.app.games.Economy
 import com.nirvor.app.games.Hub
+import com.nirvor.app.games.net.AdminConfig
 import com.nirvor.app.games.net.Online
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,10 +73,78 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
     val player = remember { PlayerProfile.of(context) }
     val profiles = remember { GameId.entries.associateWith { GameProfile.of(context, it) } }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showAdmin by remember { mutableStateOf(false) }
+    var showHubInbox by remember { mutableStateOf(false) }
     val day = LocalDate.now().toEpochDay()
     val waiting = player.events.waiting(day)
+    androidx.compose.runtime.LaunchedEffect(Online.signedIn) { AdminConfig.sync(context) }
+
+    if (showAdmin && AdminConfig.isAdmin) {
+        BackHandler { showAdmin = false }
+        AdminPanelScreen { showAdmin = false }
+        return
+    }
+
+    val hubInboxCount = (if (AdminConfig.hasPendingGlobalGift()) 1 else 0) + (if (AdminConfig.noticeBanner.isNotBlank()) 1 else 0)
+
     BackHandler(enabled = tab != 0) { tab = 0 }
-    ToolScaffold("Game Hub", "দেশি খেলা, অফলাইন ও অনলাইন", onBack, backgroundRes = R.drawable.game_hub_bg) {
+    ToolScaffold(
+        "Game Hub",
+        "দেশি খেলা, অফলাইন ও অনলাইন",
+        onBack,
+        actions = {
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.88f))
+                    .border(1.r, C.TodayBorder, CircleShape)
+                    .clickable { showHubInbox = true }
+                    .padding(horizontal = 10.r, vertical = 6.r),
+            ) {
+                RText("🔔" + if (hubInboxCount > 0) " ${bnNum(hubInboxCount)}" else "", 15, FontWeight.Bold, C.Ink)
+            }
+        },
+        backgroundRes = R.drawable.game_hub_bg,
+    ) {
+        if (AdminConfig.isAdmin) {
+            RoundButton("🛡️ অ্যাডমিন প্যানেল (${AdminConfig.ADMIN_EMAIL})", Color(0xFF4F46E5), Modifier.fillMaxWidth()) {
+                showAdmin = true
+            }
+        }
+        if (AdminConfig.noticeBanner.isNotBlank()) {
+            GameCard {
+                RText("📢 ঘোষণা", 16, FontWeight.Bold, HubInk)
+                Spacer(Modifier.height(4.r))
+                RText(AdminConfig.noticeBanner, 15, FontWeight.Medium, C.Ink, maxLines = 4)
+            }
+        }
+        if (AdminConfig.hasPendingGlobalGift()) {
+            GameCard {
+                RText("🎁 ${AdminConfig.globalGiftTitle.ifBlank { "অ্যাডমিন উপহার!" }}", 18, FontWeight.Bold, C.Ink)
+                RText("🪙 +${bnNum(AdminConfig.globalGiftCoins)} · 💎 +${bnNum(AdminConfig.globalGiftGems)}", 15, FontWeight.SemiBold, CoinInk)
+                Spacer(Modifier.height(8.r))
+                RoundButton("🎁 পুরস্কার নিন", TGreen, Modifier.fillMaxWidth()) {
+                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                    if (AdminConfig.claimGlobalGift(context, target)) {
+                        Toast.makeText(context, "🎉 উপহার আপনার অ্যাকাউন্টে যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        if (AdminConfig.minVersionCode > com.nirvor.app.BuildConfig.VERSION_CODE) {
+            GameCard {
+                RText("📲 নতুন আপডেট এসেছে!", 18, FontWeight.Bold, C.Ink)
+                if (AdminConfig.updateMsg.isNotBlank()) {
+                    RText(AdminConfig.updateMsg, 14, FontWeight.Normal, C.StatLabelBn, maxLines = 3)
+                }
+                if (AdminConfig.updateUrl.isNotBlank()) {
+                    Spacer(Modifier.height(8.r))
+                    RoundButton("⬇️ আপডেট ডাউনলোড", Color(0xFF2563EB), Modifier.fillMaxWidth()) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AdminConfig.updateUrl))) }
+                    }
+                }
+            }
+        }
         HubHeader(player, profiles, name)
         HubTabs(
             listOf("🎮" to "গেম", "🎯" to "মিশন" + if (waiting > 0) " ${bnNum(waiting)}" else "", "👤" to "আমি"),
@@ -83,6 +156,42 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
             1 -> EventsTab(player, profiles, day)
             else -> SharedProfileTab(player, profiles, name)
         }
+    }
+
+    if (showHubInbox) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showHubInbox = false },
+            containerColor = C.Sheet,
+            title = { RText("🔔 নোটিফিকেশন ও গিফট", 21, FontWeight.Bold, C.Ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
+                    if (AdminConfig.noticeBanner.isBlank() && !AdminConfig.hasPendingGlobalGift()) {
+                        RText("নতুন কোনো নোটিফিকেশন বা গিফট নেই।", 15, FontWeight.Normal, C.StatLabelBn)
+                    }
+                    if (AdminConfig.noticeBanner.isNotBlank()) {
+                        RText("📢 ${AdminConfig.noticeBanner}", 16, FontWeight.SemiBold, HubInk, maxLines = 4)
+                    }
+                    if (AdminConfig.hasPendingGlobalGift()) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.r)).background(Color(0xFFFEF3C7)).padding(10.r),
+                            verticalArrangement = Arrangement.spacedBy(6.r),
+                        ) {
+                            RText("🎁 ${AdminConfig.globalGiftTitle.ifBlank { "অ্যাডমিন উপহার!" }}", 16, FontWeight.Bold, Color(0xFF92400E))
+                            RText("🪙 +${bnNum(AdminConfig.globalGiftCoins)} · 💎 +${bnNum(AdminConfig.globalGiftGems)}", 14, FontWeight.SemiBold, CoinInk)
+                            RoundButton("🎁 গিফট নিন", TGreen, Modifier.fillMaxWidth()) {
+                                val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                                if (AdminConfig.claimGlobalGift(context, target)) {
+                                    Toast.makeText(context, "🎉 গিফট যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showHubInbox = false }) { RText("বন্ধ", 17, FontWeight.Bold, TGreen) }
+            },
+        )
     }
 }
 
@@ -206,6 +315,27 @@ private fun EventsTab(player: PlayerProfile, profiles: Map<GameId, GameProfile>,
     }
     Events.weekly(day).forEach { MissionCard(it, log, profiles.getValue(it.game)) }
     GameCard {
+        var redeemText by remember { mutableStateOf("") }
+        var redeeming by remember { mutableStateOf(false) }
+        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
+        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
+        Spacer(Modifier.height(8.r))
+        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(8.r))
+        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
+            scope.launch {
+                redeeming = true
+                val res = runCatching {
+                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                    AdminConfig.redeemCode(context, target, redeemText)
+                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
+                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
+                if (res.startsWith("🎉")) redeemText = ""
+                redeeming = false
+            }
+        }
+    }
+    GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RText("🎁", 36, FontWeight.Normal, C.Ink)
             Spacer(Modifier.width(14.r))
@@ -222,6 +352,27 @@ private fun EventsTab(player: PlayerProfile, profiles: Map<GameId, GameProfile>,
 @Composable
 private fun MissionCard(m: Mission, log: EventLog, profile: GameProfile) {
     val now = log.of(m)
+    GameCard {
+        var redeemText by remember { mutableStateOf("") }
+        var redeeming by remember { mutableStateOf(false) }
+        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
+        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
+        Spacer(Modifier.height(8.r))
+        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(8.r))
+        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
+            scope.launch {
+                redeeming = true
+                val res = runCatching {
+                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                    AdminConfig.redeemCode(context, target, redeemText)
+                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
+                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
+                if (res.startsWith("🎉")) redeemText = ""
+                redeeming = false
+            }
+        }
+    }
     GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RText(m.game.emoji, 32, FontWeight.Normal, C.Ink)
@@ -246,6 +397,27 @@ private fun SharedProfileTab(player: PlayerProfile, profiles: Map<GameId, GamePr
     AccountPanel(player, HubInk, "এক অ্যাকাউন্টে পুরো অ্যাপ, অনলাইন খেলাও")
     var nick by remember { mutableStateOf(player.nick.ifBlank { name }) }
     val all = profiles.values.map { it.data }
+    GameCard {
+        var redeemText by remember { mutableStateOf("") }
+        var redeeming by remember { mutableStateOf(false) }
+        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
+        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
+        Spacer(Modifier.height(8.r))
+        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(8.r))
+        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
+            scope.launch {
+                redeeming = true
+                val res = runCatching {
+                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                    AdminConfig.redeemCode(context, target, redeemText)
+                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
+                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
+                if (res.startsWith("🎉")) redeemText = ""
+                redeeming = false
+            }
+        }
+    }
     GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             FramedAvatar(player, 84)
@@ -295,9 +467,51 @@ private fun SharedProfileTab(player: PlayerProfile, profiles: Map<GameId, GamePr
         }
     }
     GameCard {
+        var redeemText by remember { mutableStateOf("") }
+        var redeeming by remember { mutableStateOf(false) }
+        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
+        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
+        Spacer(Modifier.height(8.r))
+        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(8.r))
+        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
+            scope.launch {
+                redeeming = true
+                val res = runCatching {
+                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                    AdminConfig.redeemCode(context, target, redeemText)
+                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
+                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
+                if (res.startsWith("🎉")) redeemText = ""
+                redeeming = false
+            }
+        }
+    }
+    GameCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RText("🔊 গেমের শব্দ", 20, FontWeight.SemiBold, C.Ink, Modifier.weight(1f))
             SmallButton(if (player.sound) "চালু" else "বন্ধ", if (player.sound) TGreen else C.Hint) { player.switchSound() }
+        }
+    }
+    GameCard {
+        var redeemText by remember { mutableStateOf("") }
+        var redeeming by remember { mutableStateOf(false) }
+        RText("🎟️ রিডিম কোড", 21, FontWeight.Bold, C.Ink)
+        RText("অ্যাডমিনের দেওয়া গিফট কোড বসিয়ে কয়েন ও জেম নিন", 14, FontWeight.Normal, C.StatLabelBn)
+        Spacer(Modifier.height(8.r))
+        OutlinedTextField(redeemText, { redeemText = it.uppercase().take(16) }, Modifier.fillMaxWidth(), singleLine = true)
+        Spacer(Modifier.height(8.r))
+        SmallButton(if (redeeming) "যাচাই হচ্ছে…" else "রিডিম করুন", TGreen, !redeeming && redeemText.trim().length >= 3) {
+            scope.launch {
+                redeeming = true
+                val res = runCatching {
+                    val target = profiles[GameId.Carrom] ?: profiles.values.first()
+                    AdminConfig.redeemCode(context, target, redeemText)
+                }.getOrElse { "⚠️ সমস্যা হয়েছে" }
+                Toast.makeText(context, res, Toast.LENGTH_LONG).show()
+                if (res.startsWith("🎉")) redeemText = ""
+                redeeming = false
+            }
         }
     }
     GameCard {

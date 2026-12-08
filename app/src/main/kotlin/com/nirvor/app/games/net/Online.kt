@@ -42,7 +42,8 @@ class AuthException(val code: String) : IOException(code) {
  */
 object Online {
     private var idToken = ""
-    private var uid = ""
+    internal var uid = ""
+        private set
     private var expiresAt = 0L
 
     /** The logged-in email, "" when logged out. Compose state: screens follow it. */
@@ -226,9 +227,14 @@ object Online {
         sp(context).edit().remove("refresh").remove("email").remove("guest").apply()
     }
 
-    private fun db(context: Context): Rtdb {
+    internal fun db(context: Context): Rtdb {
         val app = context.applicationContext
         return Rtdb(BuildConfig.FIREBASE_URL) { token(app) }
+    }
+
+    internal fun ensureUid(context: Context): String {
+        token(context.applicationContext)
+        return uid
     }
 
     /** Nickname and avatar under users/{uid}, so they follow the account to another phone. */

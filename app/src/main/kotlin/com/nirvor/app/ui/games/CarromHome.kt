@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ import com.nirvor.app.games.GameProfile
 import com.nirvor.app.games.Hub
 import com.nirvor.app.games.Slot
 import com.nirvor.app.games.Stores
+import com.nirvor.app.games.carrom.CarromArena
 import com.nirvor.app.games.carrom.CarromMode
 import com.nirvor.app.R
 import com.nirvor.app.islamic.bnNum
@@ -74,7 +76,7 @@ internal fun CarromHome(
     profile: GameProfile,
     shownName: String,
     onBack: () -> Unit,
-    onOnline: (CarromMode) -> Unit,
+    onOnline: (CarromMode, CarromArena?) -> Unit,
     onPlay: (CarromMode, Rival) -> Unit,
 ) {
     val context = LocalContext.current
@@ -82,13 +84,26 @@ internal fun CarromHome(
     val hub = profile.hub
     val d = profile.data
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0=হোম, 1=বন্ধু, 2=ব্যাগ, 3=ইভেন্ট, 4=শপ
-    var pickMode by remember { mutableStateOf<CarromMode?>(null) }
+    var arenaMode by remember { mutableStateOf<CarromMode?>(null) }
     var subPage by remember { mutableStateOf<CarromSubPage?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showInbox by remember { mutableStateOf(false) }
+    var showPrimeVip by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = subPage != null || tab != 0) {
-        if (subPage != null) subPage = null else tab = 0
+    BackHandler(enabled = arenaMode != null || subPage != null || tab != 0) {
+        when {
+            arenaMode != null -> arenaMode = null
+            subPage != null -> subPage = null
+            else -> tab = 0
+        }
+    }
+
+    arenaMode?.let { m ->
+        CarromArenaScreen(profile, m, onBack = { arenaMode = null }) { arena ->
+            arenaMode = null
+            onOnline(m, arena)
+        }
+        return
     }
 
     when (subPage) {
@@ -140,8 +155,55 @@ internal fun CarromHome(
         Stores.of(game).count { it.boxOnly && !profile.owns(it) && profile.shardCount(it.id) >= it.shardsNeed }
     }
 
-    ToolScaffold(game.title, game.sub, onBack, backgroundRes = R.drawable.carrom_bg, headerFrost = true) {
-        ProfileHeader(game, profile, shownName)
+    val adminGiftCount = if (com.nirvor.app.games.net.AdminConfig.hasPendingGlobalGift()) 1 else 0
+    val adminNoticeCount = if (com.nirvor.app.games.net.AdminConfig.noticeBanner.isNotBlank()) 1 else 0
+    val inboxCount = gifts + passReady + mythicsReady + adminGiftCount + adminNoticeCount
+
+    ToolScaffold(
+        game.title,
+        game.sub,
+        onBack,
+        actions = {
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.88f))
+                    .border(1.r, C.TodayBorder, CircleShape)
+                    .clickable { showInbox = true }
+                    .padding(horizontal = 10.r, vertical = 6.r),
+            ) {
+                RText("🔔" + if (inboxCount > 0) " ${bnNum(inboxCount)}" else "", 15, FontWeight.Bold, C.Ink)
+            }
+        },
+        backgroundRes = R.drawable.carrom_bg,
+        headerFrost = true,
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            ProfileHeader(game, profile, shownName)
+            Column(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.r, end = 8.r)
+                    .clickable { showPrimeVip = true },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.prime_pass_icon),
+                    contentDescription = "প্রাইম পাস",
+                    modifier = Modifier.size(50.r).bob(3f),
+                    contentScale = ContentScale.Fit,
+                )
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFFDE047))
+                        .border(1.r, Color(0xFF92400E), RoundedCornerShape(50))
+                        .padding(horizontal = 7.r, vertical = 1.r),
+                ) {
+                    RText("প্রাইম", 10, FontWeight.Bold, Color(0xFF451A03))
+                }
+            }
+        }
 
         CarromImageTabs(
             selected = tab,
@@ -176,7 +238,7 @@ internal fun CarromHome(
                         RText("👑", 24, FontWeight.Normal, C.Ink)
                         Spacer(Modifier.width(8.r))
                         Column {
-                            RText("প্রাইম পাস" + if (passReady > 0) " (${bnNum(passReady)})" else "", 16, FontWeight.Bold, Color(0xFF451A03))
+                            RText("ক্যারাম পাস" + if (passReady > 0) " (${bnNum(passReady)})" else "", 16, FontWeight.Bold, Color(0xFF451A03))
                             RText("${bnNum(primePass.daysLeftInSeason())} দিন · ৫০ টায়ার", 12, FontWeight.SemiBold, Color(0xFF78350F))
                         }
                     }
@@ -204,12 +266,12 @@ internal fun CarromHome(
                 GameCard {
                     RText("🎯 খেলার মোড বেছে নিন", 22, FontWeight.Bold, C.Ink)
                     Spacer(Modifier.height(12.r))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.r)) {
-                        ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { pickMode = CarromMode.DiscPool }
-                        ModeRow(CarromMode.Classic, Color(0xFF16A34A), Color(0xFF15803D), hasQueen = true) { pickMode = CarromMode.Classic }
-                        ModeRow(CarromMode.Freestyle, Color(0xFFF59E0B), Color(0xFFD97706), points = true) { pickMode = CarromMode.Freestyle }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.r)) {
+                        ModeRow(CarromMode.DiscPool, Color(0xFF2563EB), Color(0xFF1D4ED8), hasQueen = false) { arenaMode = CarromMode.DiscPool }
+                        ModeRow(CarromMode.Classic, Color(0xFF16A34A), Color(0xFF15803D), hasQueen = true) { arenaMode = CarromMode.Classic }
+                        ModeRow(CarromMode.Freestyle, Color(0xFFF59E0B), Color(0xFFD97706), points = true) { arenaMode = CarromMode.Freestyle }
                         ModeRow(CarromMode.Champions, Color(0xFF0284C7), Color(0xFF0369A1), badge = "🏆") { subPage = CarromSubPage.Tournament }
-                        ModeRow(CarromMode.Challenge, Color(0xFF4F46E5), Color(0xFF3730A3), badge = "⚡") { pickMode = CarromMode.Challenge }
+                        ModeRow(CarromMode.Challenge, Color(0xFF4F46E5), Color(0xFF3730A3), badge = "⚡") { arenaMode = CarromMode.Challenge }
                         ModeRow(CarromMode.Offline, Color(0xFF0D9488), Color(0xFF0F766E), hasQueen = true) { onPlay(CarromMode.Offline, Rival.Local) }
                     }
                 }
@@ -231,40 +293,43 @@ internal fun CarromHome(
                     }
                 }
             }
-            1 -> FriendsTab(profile, onOnline = { onOnline(CarromMode.Classic) }) { onPlay(CarromMode.Classic, it) }
+            1 -> FriendsTab(profile, onOnline = { onOnline(CarromMode.Classic, null) }) { onPlay(CarromMode.Classic, it) }
             2 -> GameInventory(profile)
             else -> GameStore(profile)
         }
     }
 
-    pickMode?.let { mode ->
-        ModeLaunchDialog(
-            mode = mode,
-            onDismiss = { pickMode = null },
-            onLocal = {
-                pickMode = null
-                onPlay(mode, Rival.Local)
+    if (showSettings) CarromSettingsDialog(profile) { showSettings = false }
+    if (showInbox) CarromInboxDialog(profile, gifts, passReady, mythicsReady) { showInbox = false }
+    if (showPrimeVip) {
+        AlertDialog(
+            onDismissRequest = { showPrimeVip = false },
+            containerColor = C.Sheet,
+            title = { RText("👑 প্রাইম পাস (VIP)", 22, FontWeight.Bold, C.Ink) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.r)) {
+                    RText("⏳ শীঘ্রই আসছে! প্রাইম মেম্বারদের জন্য থাকছে:", 15, FontWeight.Bold, Color(0xFFB45309))
+                    RText("🎁 প্রতিদিন ফ্রি +২০০ কয়েন ও +৫ জেম", 14, FontWeight.Medium, C.Ink)
+                    RText("🪙 প্রতি ম্যাচে +৫০% বাড়তি কয়েন ও XP", 14, FontWeight.Medium, C.Ink)
+                    RText("👑 গোল্ডেন প্রোফাইল ফ্রেম ও VIP ব্যাজ", 14, FontWeight.Medium, C.Ink)
+                    RText("🎯 দিনে ২ বার ফ্রি লাকি শট ও দ্রুত বক্স", 14, FontWeight.Medium, C.Ink)
+                    RText("🛒 স্টোরে সব আইটেমে স্পেশাল ডিসকাউন্ট", 14, FontWeight.Medium, C.Ink)
+                }
             },
-            onOnline = {
-                pickMode = null
-                onOnline(mode)
-            },
+            confirmButton = { TextButton(onClick = { showPrimeVip = false }) { RText("ঠিক আছে", 17, FontWeight.Bold, TGreen) } },
         )
     }
-
-    if (showSettings) CarromSettingsDialog(profile) { showSettings = false }
-    if (showInbox) CarromInboxDialog(gifts, passReady, mythicsReady) { showInbox = false }
 }
 
 @Composable
 private fun CarromImageTabs(selected: Int, shopBadge: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("হোম", "বন্ধু", "ব্যাগ", "শপ")
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.r)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.r)) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(52.r)
-                .clip(RoundedCornerShape(18.r)),
+                .aspectRatio(1968f / 326f)
+                .clip(RoundedCornerShape(22.r)),
         ) {
             Image(
                 painter = painterResource(R.drawable.carrom_tab_bar),
@@ -312,7 +377,7 @@ private fun CarromImageTabs(selected: Int, shopBadge: Int, onSelect: (Int) -> Un
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     RText(
                         label,
-                        12,
+                        13,
                         if (selected == i) FontWeight.Bold else FontWeight.SemiBold,
                         if (selected == i) Color(0xFF5B2610) else Color(0xFF475569),
                     )
@@ -337,23 +402,23 @@ private fun QuickTile(iconRes: Int, title: String, sub: String, badge: Int, modi
         Column(
             Modifier
                 .fillMaxWidth()
-                .glossy3D(16.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
-                .clip(RoundedCornerShape(16.r))
+                .glossy3D(18.r, Color(0xFF94A3B8).copy(alpha = 0.25f), 0.55f)
+                .clip(RoundedCornerShape(18.r))
                 .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F9))))
-                .border(1.r, C.TodayBorder, RoundedCornerShape(16.r))
+                .border(1.r, C.TodayBorder, RoundedCornerShape(18.r))
                 .clickable(onClick = onClick)
-                .padding(vertical = 8.r, horizontal = 6.r),
+                .padding(vertical = 12.r, horizontal = 6.r),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
                 painter = painterResource(iconRes),
                 contentDescription = title,
-                modifier = Modifier.height(38.r).fillMaxWidth(),
+                modifier = Modifier.height(62.r).fillMaxWidth(),
                 contentScale = ContentScale.Fit,
             )
-            Spacer(Modifier.height(3.r))
-            RText(title, 14, FontWeight.Bold, C.Ink, maxLines = 1)
-            RText(sub, 12, FontWeight.SemiBold, Color(0xFFD97706), maxLines = 1)
+            Spacer(Modifier.height(5.r))
+            RText(title, 15, FontWeight.Bold, C.Ink, maxLines = 1)
+            RText(sub, 13, FontWeight.SemiBold, Color(0xFFD97706), maxLines = 1)
         }
         if (badge > 0) {
             Box(
@@ -390,8 +455,8 @@ private fun ModeRow(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(64.r)
-            .clip(RoundedCornerShape(18.r))
+            .aspectRatio(845f / 210f)
+            .clip(RoundedCornerShape(22.r))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -401,9 +466,10 @@ private fun ModeRow(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds,
         )
-        Column(Modifier.fillMaxWidth(0.62f).padding(start = 16.r, end = 6.r)) {
-            RText(mode.title, 19, FontWeight.Bold, Color.White)
-            RText(mode.sub, 12, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 1)
+        Column(Modifier.fillMaxWidth(0.62f).padding(start = 18.r, end = 6.r)) {
+            RText(mode.title, 20, FontWeight.Bold, Color.White)
+            Spacer(Modifier.height(2.r))
+            RText(mode.sub, 13, FontWeight.Medium, Color.White.copy(alpha = 0.92f), maxLines = 2)
         }
     }
 }
@@ -509,30 +575,6 @@ private fun FriendsTab(profile: GameProfile, onOnline: () -> Unit, onPlay: (Riva
 }
 
 @Composable
-private fun ModeLaunchDialog(
-    mode: CarromMode,
-    onDismiss: () -> Unit,
-    onLocal: () -> Unit,
-    onOnline: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = C.Sheet,
-        title = { RText("🎯 ${mode.title}", 23, FontWeight.Bold, C.Ink) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
-                RText(mode.sub, 16, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
-                Spacer(Modifier.height(4.r))
-                RoundButton("🚀 অনলাইন ম্যাচ", TGreen, Modifier.fillMaxWidth(), onClick = onOnline)
-                RoundButton("👥 এক ফোনে দুজন", Color(0xFF2563EB), Modifier.fillMaxWidth(), onClick = onLocal)
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { RText("বন্ধ", 18, FontWeight.Medium, C.StatLabel) } },
-    )
-}
-
-@Composable
 private fun CarromSettingsDialog(profile: GameProfile, onDismiss: () -> Unit) {
     val p = profile.player
     AlertDialog(
@@ -568,16 +610,34 @@ private fun SettingToggle(label: String, checked: Boolean, onToggle: () -> Unit)
 }
 
 @Composable
-private fun CarromInboxDialog(gifts: Int, passReady: Int, mythicsReady: Int, onDismiss: () -> Unit) {
+private fun CarromInboxDialog(profile: GameProfile, gifts: Int, passReady: Int, mythicsReady: Int, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = C.Sheet,
-        title = { RText("📩 নোটিফিকেশন", 22, FontWeight.Bold, C.Ink) },
+        title = { RText("🔔 নোটিফিকেশন ও গিফট", 21, FontWeight.Bold, C.Ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
-                RText("🎁 দৈনিক/স্পিন/বক্স রেডি: ${bnNum(gifts)}টি", 17, FontWeight.Medium, C.Ink)
-                RText("🎉 ইভেন্ট পাস পুরস্কার বাকি: ${bnNum(passReady)}টি", 17, FontWeight.Medium, C.Ink)
-                RText("🧩 মিথিক ক্লেইম বাকি: ${bnNum(mythicsReady)}টি", 17, FontWeight.Medium, C.Ink)
+                if (com.nirvor.app.games.net.AdminConfig.noticeBanner.isNotBlank()) {
+                    RText("📢 ${com.nirvor.app.games.net.AdminConfig.noticeBanner}", 16, FontWeight.SemiBold, Color(0xFF3B1D7A), maxLines = 4)
+                }
+                if (com.nirvor.app.games.net.AdminConfig.hasPendingGlobalGift()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.r)).background(Color(0xFFFEF3C7)).padding(10.r),
+                        verticalArrangement = Arrangement.spacedBy(6.r),
+                    ) {
+                        RText("🎁 ${com.nirvor.app.games.net.AdminConfig.globalGiftTitle.ifBlank { "অ্যাডমিন গিফট" }}", 16, FontWeight.Bold, Color(0xFF92400E))
+                        RText("🪙 +${bnNum(com.nirvor.app.games.net.AdminConfig.globalGiftCoins)} · 💎 +${bnNum(com.nirvor.app.games.net.AdminConfig.globalGiftGems)}", 14, FontWeight.SemiBold, Color(0xFFB45309))
+                        RoundButton("🎁 গিফট নিন", TGreen, Modifier.fillMaxWidth()) {
+                            if (com.nirvor.app.games.net.AdminConfig.claimGlobalGift(context, profile)) {
+                                Toast.makeText(context, "🎉 গিফট যোগ হয়েছে!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                RText("🎁 দৈনিক/স্পিন/বক্স রেডি: ${bnNum(gifts)}টি", 16, FontWeight.Medium, C.Ink)
+                RText("🎉 ক্যারাম পাস পুরস্কার বাকি: ${bnNum(passReady)}টি", 16, FontWeight.Medium, C.Ink)
+                RText("🧩 মিথিক ক্লেইম বাকি: ${bnNum(mythicsReady)}টি", 16, FontWeight.Medium, C.Ink)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { RText("বন্ধ", 18, FontWeight.Bold, TGreen) } },

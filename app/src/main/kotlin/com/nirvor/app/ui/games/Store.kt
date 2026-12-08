@@ -23,13 +23,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +70,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-private fun price(item: StoreItem) = (if (item.gems) "💎 " else "🪙 ") + bnNum(item.price)
+private fun price(item: StoreItem) = (if (item.gems) "💎 " else "🪙 ") + bnNum(com.nirvor.app.games.net.AdminConfig.effectivePrice(item))
 
 /**
  * One game's store, like the equipment screen of a carrom game: a row of categories that belong to
@@ -80,6 +83,7 @@ internal fun GameStore(profile: GameProfile) {
     val game = profile.game
     val items = remember(game) { Stores.of(game) }
     val slots = remember(game) { Slot.entries.filter { s -> items.any { it.slot == s } } }
+    val scope = rememberCoroutineScope()
     var cat by rememberSaveable(game) { mutableStateOf(slots.first().name) }
     var demo by remember { mutableStateOf<StoreItem?>(null) }
     var boxPrizes by remember { mutableStateOf<List<Prize>?>(null) }
@@ -119,6 +123,29 @@ internal fun GameStore(profile: GameProfile) {
         GlassPill("💎 ${bnNum(d.gems)}")
     }
 
+    GameCard {
+        var redeemText by remember { mutableStateOf("") }
+        var redeeming by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.r)) {
+            OutlinedTextField(
+                redeemText,
+                { redeemText = it.uppercase().take(16) },
+                Modifier.weight(1f),
+                singleLine = true,
+                placeholder = { RText("🎟️ রিডিম কোড লিখুন", 13, FontWeight.Normal, C.Hint) },
+            )
+            SmallButton(if (redeeming) "…" else "নিন", TGreen, !redeeming && redeemText.trim().length >= 3) {
+                scope.launch {
+                    redeeming = true
+                    val res = runCatching { com.nirvor.app.games.net.AdminConfig.redeemCode(context, profile, redeemText) }.getOrElse { "⚠️ সমস্যা হয়েছে" }
+                    Toast.makeText(context, res, Toast.LENGTH_LONG).show()
+                    if (res.startsWith("🎉")) redeemText = ""
+                    redeeming = false
+                }
+            }
+        }
+    }
+
     // categories of this game only (plus Lucky Boxes & Mythic Shards)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.r)) {
         slots.forEach { s ->
@@ -153,7 +180,15 @@ internal fun GameStore(profile: GameProfile) {
         LuckyBoxes(profile) { boxPrizes = it }
         MythicBoxProgress(profile)
     } else {
-        items.filter { it.slot.name == cat }.chunked(2).forEach { row ->
+        if (com.nirvor.app.games.net.AdminConfig.storeDiscountPct > 0) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.r)).background(Color(0xFFFEF3C7)).padding(horizontal = 12.r, vertical = 8.r),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RText("⚡ স্টোর অফার: সব আইটেমে ${bnNum(com.nirvor.app.games.net.AdminConfig.storeDiscountPct)}% ছাড় চলছে!", 14, FontWeight.Bold, Color(0xFF92400E))
+            }
+        }
+        items.filter { it.slot.name == cat && it.id !in com.nirvor.app.games.net.AdminConfig.disabledStoreItems }.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.r)) {
                 row.forEach { item -> SkinCard(item, profile, Modifier.weight(1f)) { demo = item } }
                 if (row.size == 1) Spacer(Modifier.weight(1f))

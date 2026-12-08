@@ -133,7 +133,7 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
 
     // ---------------------------------------------------------------- lucky boxes
 
-    fun freeBoxIn(): Long = (boxAt + BOX_EVERY - System.currentTimeMillis()).coerceAtLeast(0)
+    fun freeBoxIn(): Long = (boxAt + com.nirvor.app.games.net.AdminConfig.freeBoxHours * 3_600_000L - System.currentTimeMillis()).coerceAtLeast(0)
 
     /** Opens a box; free when [free] and the wait is over. Null when it cannot be paid. */
     fun open(kind: BoxKind, free: Boolean, random: Random = Random.Default): List<Prize>? {

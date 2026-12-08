@@ -55,7 +55,7 @@ internal fun PrimePassScreen(profile: GameProfile, onBack: () -> Unit) {
     var subTab by remember { mutableIntStateOf(0) } // 0 = 50 Tiers, 1 = Missions, 2 = Purchase History
     var claimedPrize by remember { mutableStateOf<Prize?>(null) }
 
-    ToolScaffold("👑 প্রাইম পাস", "সিজন #${bnNum(pass.seasonNumber())} · ${bnNum(pass.daysLeftInSeason())} দিন বাকি", onBack) {
+    ToolScaffold("👑 ক্যারাম পাস", "সিজন #${bnNum(pass.seasonNumber())} · ${bnNum(pass.daysLeftInSeason())} দিন বাকি", onBack) {
         // Season Banner + Progress + Upgrade Buttons
         Column(
             Modifier
@@ -87,35 +87,26 @@ internal fun PrimePassScreen(profile: GameProfile, onBack: () -> Unit) {
                             Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.r))
-                                .background(Color(0xFFFDE047))
+                                .background(Color(0xFFFDE047).copy(alpha = 0.85f))
                                 .clickable {
-                                    if (pass.buyPass(PrimeTier.Premium, profile)) {
-                                        Toast.makeText(context, "👑 প্রিমিয়াম পাস চালু হয়েছে!", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "💎 জেম কম আছে (১২০ লাগবে)", Toast.LENGTH_SHORT).show()
-                                    }
+                                    Toast.makeText(context, "⏳ প্রাইম পাস শীঘ্রই আসছে!", Toast.LENGTH_SHORT).show()
                                 }
-                                .padding(vertical = 10.r),
+                                .padding(vertical = 10.r, horizontal = 6.r),
                             contentAlignment = Alignment.Center,
-                        ) { RText("👑 প্রিমিয়াম · 💎১২০", 14, FontWeight.Bold, Color(0xFF451A03)) }
+                        ) { RText("👑 প্রাইম (শীঘ্রই আসছে)", 13, FontWeight.Bold, Color(0xFF451A03)) }
                     }
                     Box(
                         Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(14.r))
-                            .background(Color(0xFF38BDF8))
+                            .background(Color(0xFF38BDF8).copy(alpha = 0.85f))
                             .clickable {
-                                if (pass.buyPass(PrimeTier.PremiumPlus, profile)) {
-                                    Toast.makeText(context, "🚀 প্রিমিয়াম প্লাস + ১০ টায়ার আনলক!", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "💎 জেম কম আছে", Toast.LENGTH_SHORT).show()
-                                }
+                                Toast.makeText(context, "⏳ প্রাইম প্লাস শীঘ্রই আসছে!", Toast.LENGTH_SHORT).show()
                             }
-                            .padding(vertical = 10.r),
+                            .padding(vertical = 10.r, horizontal = 6.r),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val cost = if (pass.tier == PrimeTier.Premium) 110 else PrimeTier.PremiumPlus.gems
-                        RText("🚀 প্লাস (+১০ টায়ার) · 💎${bnNum(cost)}", 14, FontWeight.Bold, Color(0xFF082F49))
+                        RText("🚀 প্রাইম প্লাস (শীঘ্রই আসছে)", 13, FontWeight.Bold, Color(0xFF082F49))
                     }
                 }
             }
@@ -136,7 +127,7 @@ internal fun PrimePassScreen(profile: GameProfile, onBack: () -> Unit) {
                 ) {
                     RText("🆓 ফ্রি পাস", 16, FontWeight.Bold, C.Ink, Modifier.weight(1f), align = TextAlign.Center)
                     RText("টায়ার", 15, FontWeight.Bold, C.StatLabel, Modifier.width(56.r), align = TextAlign.Center)
-                    RText("👑 প্রাইম", 16, FontWeight.Bold, Color(0xFFB45309), Modifier.weight(1f), align = TextAlign.Center)
+                    RText("👑 ক্যারাম", 16, FontWeight.Bold, Color(0xFFB45309), Modifier.weight(1f), align = TextAlign.Center)
                 }
                 PrimePass.TIERS.forEach { t ->
                     SeasonTierRow(t, pass, profile) { claimedPrize = it }
@@ -171,7 +162,7 @@ internal fun PrimePassScreen(profile: GameProfile, onBack: () -> Unit) {
                     RText("🧾 পাস কেনার হিস্ট্রি (Purchase History)", 19, FontWeight.Bold, C.Ink)
                     Spacer(Modifier.height(10.r))
                     if (pass.purchaseHistory.isEmpty()) {
-                        RText("এখনো কোনো প্রাইম পাস কেনা হয়নি।", 16, FontWeight.Normal, C.StatLabelBn)
+                        RText("এখনো কোনো ক্যারাম পাস কেনা হয়নি।", 16, FontWeight.Normal, C.StatLabelBn)
                     } else {
                         pass.purchaseHistory.forEach { h ->
                             Row(

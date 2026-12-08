@@ -63,14 +63,18 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
     var rival by remember(game) { mutableStateOf<Rival?>(null) }
     var lobby by remember(game) { mutableStateOf(false) }
     var carromMode by remember(game) { mutableStateOf(com.nirvor.app.games.carrom.CarromMode.Classic) }
+    var carromArena by remember(game) { mutableStateOf<com.nirvor.app.games.carrom.CarromArena?>(null) }
     var tab by rememberSaveable(game) { mutableIntStateOf(0) }
     val shown = profile.player.nick.ifBlank { name }.ifBlank { "আপনি" }
 
     rival?.let { r ->
-        val exit = { rival = null }
+        val exit = {
+            rival = null
+            carromArena = null
+        }
         when (game) {
             GameId.SholoGuti -> SholoGutiScreen(profile, shown, r, exit)
-            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, onExit = exit)
+            GameId.Carrom -> CarromScreen(profile, shown, r, carromMode, arenaId = carromArena?.id, arenaPrize = carromArena?.prize ?: 0, onExit = exit)
             GameId.KolomFight -> KolomScreen(profile, shown, r, exit)
             GameId.BaghBondi -> BaghScreen(profile, shown, r, exit)
             GameId.DagTana -> DagScreen(profile, shown, r, exit)
@@ -78,10 +82,27 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
         return
     }
     if (lobby) {
-        OnlineLobby(profile, onBack = { lobby = false }, onBot = {
+        OnlineLobby(profile, onBack = {
+            lobby = false
+            carromArena = null
+        }, onBot = {
+            val entry = carromArena?.entry ?: 0
+            if (entry > 0 && !profile.spend(entry, false)) {
+                Toast.makeText(context, "🪙 কয়েন যথেষ্ট নেই", Toast.LENGTH_SHORT).show()
+                lobby = false
+                carromArena = null
+                return@OnlineLobby
+            }
             lobby = false
             rival = onlineBot(game)
         }) {
+            val entry = carromArena?.entry ?: 0
+            if (entry > 0 && !profile.spend(entry, false)) {
+                Toast.makeText(context, "🪙 কয়েন যথেষ্ট নেই", Toast.LENGTH_SHORT).show()
+                lobby = false
+                carromArena = null
+                return@OnlineLobby
+            }
             lobby = false
             rival = Rival.Online(it)
         }
@@ -92,12 +113,14 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
             profile = profile,
             shownName = shown,
             onBack = onBack,
-            onOnline = { mode ->
+            onOnline = { mode, arena ->
                 carromMode = mode
+                carromArena = arena
                 lobby = true
             },
             onPlay = { mode, r ->
                 carromMode = mode
+                carromArena = null
                 rival = r
             },
         )

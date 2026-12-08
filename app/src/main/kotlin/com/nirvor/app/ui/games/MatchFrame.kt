@@ -120,6 +120,7 @@ internal fun MatchFrame(
     note: String,
     badge: (Int) -> String,
     sound: GameSound,
+    arenaPrize: Int = 0,
     onForceEnd: (MatchEnd) -> Unit,
     onAgain: () -> Unit,
     onExit: () -> Unit,
@@ -223,7 +224,7 @@ internal fun MatchFrame(
         } else if (reward == null) {
             val outcome = if (r.winner == 0) Outcome.Draw else if (r.winner == me) Outcome.Win else Outcome.Loss
             sound.play(if (outcome == Outcome.Loss) GameSound.S.Lose else GameSound.S.Win)
-            reward = profile.finish(outcome, bot, score, turns < minTurns)
+            reward = profile.finish(outcome, bot, score, turns < minTurns, arenaPrize)
             launch { Online.pushScore(context, profile) }
         }
     }

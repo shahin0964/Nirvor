@@ -193,8 +193,9 @@ class GameProfile private constructor(context: Context, val game: GameId) {
         if (item.boxOnly) return BuyResult.BoxOnly
         if (item.keepable && owns(item)) return BuyResult.Owned
         if (d.level < item.level) return BuyResult.LowLevel
-        if ((if (item.gems) d.gems else d.coins) < item.price) return BuyResult.NoMoney
-        var n = if (item.gems) d.copy(gems = d.gems - item.price) else d.copy(coins = d.coins - item.price)
+        val cost = com.nirvor.app.games.net.AdminConfig.effectivePrice(item)
+        if ((if (item.gems) d.gems else d.coins) < cost) return BuyResult.NoMoney
+        var n = if (item.gems) d.copy(gems = d.gems - cost) else d.copy(coins = d.coins - cost)
         n = when (item.slot) {
             Slot.Power -> n.copy(counters = n.counters + (item.counter to n.counter(item.counter) + item.amount))
             Slot.Exchange -> n.copy(coins = n.coins + item.amount)
@@ -245,23 +246,23 @@ class GameProfile private constructor(context: Context, val game: GameId) {
      * Writes a match against a bot ([bot]) or an online player ([bot] = null) and gives its reward.
      * [short]: it ended almost at once, so there is no real reward and no event progress.
      */
-    fun finish(outcome: Outcome, bot: BotLevel?, score: Int, short: Boolean): Reward {
+    fun finish(outcome: Outcome, bot: BotLevel?, score: Int, short: Boolean, arenaPrize: Int = 0): Reward {
         val d = data
         val today = LocalDate.now().toEpochDay()
         val featured = !short && Events.featured(today) == game
         val first = !short && outcome == Outcome.Win && today > d.firstWinDay
         val winXp = bot?.xp ?: Economy.ONLINE_XP
-        val winCoins = bot?.coins ?: Economy.ONLINE_COINS
+        val winCoins = if (arenaPrize > 0) arenaPrize else bot?.coins ?: Economy.ONLINE_COINS
         val xp = if (short) 0 else when (outcome) {
             Outcome.Win -> winXp
             Outcome.Draw -> winXp / 2
             Outcome.Loss -> if (bot == null) 15 else 8
-        }
+        } * com.nirvor.app.games.net.AdminConfig.xpMultiplier
         val baseCoins = if (short) 0 else when (outcome) {
             Outcome.Win -> winCoins
             Outcome.Draw -> winCoins / 2
-            Outcome.Loss -> if (bot == null) 10 else 5
-        }
+            Outcome.Loss -> if (arenaPrize > 0) 0 else if (bot == null) 10 else 5
+        } * com.nirvor.app.games.net.AdminConfig.coinMultiplier
         val coins = hub.matchCoins(if (featured) baseCoins * 2 else baseCoins)
         val gems = if (!short && outcome == Outcome.Win) bot?.gems ?: Economy.ONLINE_GEMS else 0
         val boosted = d.counter(Counter.DOUBLE_XP) > 0 && xp > 0

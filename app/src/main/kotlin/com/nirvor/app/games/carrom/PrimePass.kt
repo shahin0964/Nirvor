@@ -121,6 +121,18 @@ class PrimePass private constructor(context: Context) {
         return true
     }
 
+    fun grantPass(target: PrimeTier, source: String = "অ্যাডমিন গিফট") {
+        ensurePeriods()
+        if (target == PrimeTier.Free) return
+        if (tier == PrimeTier.PremiumPlus) return
+        if (tier == PrimeTier.Premium && target == PrimeTier.Premium) return
+        tier = target
+        if (target == PrimeTier.PremiumPlus) points += target.bonusPts
+        val entry = "সিজন #${seasonNumber()} · ${target.bn} ($source) · ${LocalDate.now()}"
+        purchaseHistory = listOf(entry) + purchaseHistory.take(19)
+        save()
+    }
+
     fun addSeasonPoints(pts: Int) {
         ensurePeriods()
         val finalPts = if (tier == PrimeTier.PremiumPlus) pts * 5 / 4 else pts

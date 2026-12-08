@@ -80,7 +80,7 @@ fun BaghScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> U
         m.moving = move
         m.progress = 0f
         anim.snapTo(0f)
-        anim.animateTo(1f, tween(if (move.from < 0) 160 else 260)) { m.progress = value }
+        anim.animateTo(1f, tween(if (move.from < 0) 160 else if (move.eats >= 0) 520 else 260)) { m.progress = value }
         sound.play(if (move.eats >= 0) GameSound.S.Pocket else GameSound.S.Tap)
         if (move.eats >= 0) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         m.moving = null
@@ -188,6 +188,9 @@ private fun BaghBoardView(profile: GameProfile, match: BaghMatch, skin: Pair<Str
     val measurer = rememberTextMeasurer()
     val tilt = profile.player.tilt
     val lift = if (tilt) 0.32f else 0f
+    // this game's own hunting effect
+    val fxItem = profile.equipped(Slot.Fx)
+    val fxColors = fxItem?.colors.orEmpty().map { Color(it) }
     Canvas(
         modifier.tableTilt(tilt).pointerInput(Unit) {
             detectTapGestures { pos ->
@@ -214,6 +217,7 @@ private fun BaghBoardView(profile: GameProfile, match: BaghMatch, skin: Pair<Str
             if (p == mv?.eats && match.progress > 0.6f) continue
             piece(measurer, g.at(p), g.cell, k, skin, k == TIGER && s.tigerStuck(p), lift)
         }
+        if (mv != null && mv.eats >= 0) burst(fxItem?.style ?: "none", g.at(mv.eats), g.cell * 0.5f, match.progress, fxColors)
         if (mv != null) {
             val to = g.at(mv.to)
             if (mv.from < 0) piece(measurer, to, g.cell * match.progress.coerceAtLeast(0.2f), GOAT, skin, false, lift)

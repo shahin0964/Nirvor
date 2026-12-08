@@ -10,7 +10,8 @@ import java.time.LocalDate
 import kotlin.random.Random
 
 /** One prize of the lucky spin or a lucky box. */
-class Prize(val emoji: String, val label: String, val coins: Int = 0, val gems: Int = 0, val xp: Int = 0, val power: String = "", val powerCount: Int = 0, val vipDays: Int = 0, val frame: String = "")
+/** [item]: a store thing of this game of that rarity that the player does not have yet. */
+class Prize(val emoji: String, val label: String, val coins: Int = 0, val gems: Int = 0, val xp: Int = 0, val power: String = "", val powerCount: Int = 0, val vipDays: Int = 0, val frame: String = "", val item: Rarity? = null)
 
 /** A frame around the player's avatar. Premium ones cost gems or come from boxes and the event pass. */
 class Frame(val id: String, val name: String, val colors: List<Long>, val price: Int = 0, val gems: Boolean = false)
@@ -137,12 +138,10 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
             BoxKind.Silver -> SILVER
             BoxKind.Gold -> GOLD
         }
-        val out = List(kind.rolls) { pick(table, random) }.map { p ->
+        return List(kind.rolls) { pick(table, random) }.map { p ->
             // a frame already owned turns into gems
-            if (p.frame.isNotEmpty() && p.frame in frames) Prize("💎", "${p.label} (আছে) → ১০ জেম", gems = 10) else p
+            apply(if (p.frame.isNotEmpty() && p.frame in frames) Prize("💎", "${p.label} (আছে) → ১০ জেম", gems = 10) else p)
         }
-        out.forEach { apply(it) }
-        return out
     }
 
     private fun pick(table: List<Pair<Prize, Int>>, random: Random): Prize {
@@ -150,13 +149,26 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
         return table.first { r -= it.second; r < 0 }.first
     }
 
-    /** Gives a prize to this game. A power this game does not use becomes coins. */
-    fun apply(p: Prize) {
+    /** Gives a prize to this game and returns what was given. A power this game does not use becomes coins. */
+    fun apply(p: Prize): Prize {
+        p.item?.let { rarity ->
+            // a store thing of this game: the rarity asked for, else a lower one; else gems
+            val pick = Rarity.entries.filter { it <= rarity }.reversed().firstNotNullOfOrNull { r ->
+                Stores.of(game).filter { it.keepable && it.rarity == r && !profile.owns(it) }.randomOrNull()
+            }
+            if (pick == null) {
+                give(0, 15)
+                return Prize("💎", "সব আছে! বদলে ১৫ জেম", gems = 15)
+            }
+            profile.grant(pick)
+            return Prize(pick.emoji.ifEmpty { "🎁" }, "${pick.name} (${pick.slot.titleIn(game)}, ${pick.rarity.bn})")
+        }
         val used = p.power.isEmpty() || Stores.of(game).any { it.counter == p.power }
         give(p.coins + if (used) 0 else 100 * p.powerCount, p.gems, p.xp)
         if (p.vipDays > 0) addVip(p.vipDays)
         if (p.frame.isNotEmpty()) addFrame(p.frame)
         if (p.power.isNotEmpty() && p.powerCount > 0 && used) profile.addCounter(p.power, p.powerCount)
+        return p
     }
 
     // ---------------------------------------------------------------- frames
@@ -228,9 +240,7 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
         if (!tierReady(i, premium)) return null
         passTaken = passTaken + tierKey(i, premium)
         sp.edit().putString("passTaken", passTaken.joinToString(",")).apply()
-        val p = if (premium) TIERS[i].premium else TIERS[i].free
-        apply(p)
-        return p
+        return apply(if (premium) TIERS[i].premium else TIERS[i].free)
     }
 
     companion object {
@@ -265,7 +275,7 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
             Prize("⭐", "২০০ XP", xp = 200) to 16,
             Prize("⚡", "ডাবল XP ×৩", power = Counter.DOUBLE_XP, powerCount = 3) to 14,
             Prize("💡", "পরামর্শ ×৩", power = Counter.HINT, powerCount = 3) to 12,
-            Prize("🟦", "নীল ফ্রেম", frame = "fr_blue") to 6,
+            Prize("🎁", "রেয়ার স্টোর জিনিস", item = Rarity.Rare) to 8,
             Prize("👑", "VIP ১ দিন", vipDays = 1) to 4,
         )
 
@@ -274,8 +284,8 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
             Prize("💎", "২০ জেম", gems = 20) to 20,
             Prize("⭐", "৫০০ XP", xp = 500) to 14,
             Prize("⚡", "ডাবল XP ×৫", power = Counter.DOUBLE_XP, powerCount = 5) to 12,
-            Prize("🔥", "আগুন ফ্রেম", frame = "fr_fire") to 10,
-            Prize("🌈", "রংধনু ফ্রেম", frame = "fr_rainbow") to 6,
+            Prize("🎁", "এপিক স্টোর জিনিস", item = Rarity.Epic) to 10,
+            Prize("🌟", "মিথিক স্টোর জিনিস", item = Rarity.Mythic) to 5,
             Prize("👑", "VIP ৩ দিন", vipDays = 3) to 8,
             Prize("💎", "৬০ জেম জ্যাকপট", gems = 60) to 4,
         )
@@ -304,9 +314,9 @@ class Hub internal constructor(context: Context, private val profile: GameProfil
             Tier(150, Prize("⭐", "১৫০ XP", xp = 150), Prize("🎁", "৬০০ কয়েন", coins = 600)),
             Tier(270, Prize("💎", "৫ জেম", gems = 5), Prize("⚡", "ডাবল XP ×৫", power = Counter.DOUBLE_XP, powerCount = 5)),
             Tier(420, Prize("🪙", "৫০০ কয়েন", coins = 500), Prize("👑", "VIP ৩ দিন", vipDays = 3)),
-            Tier(600, Prize("💎", "১০ জেম", gems = 10), Prize("🟩", "সবুজ ফ্রেম", frame = "fr_green")),
+            Tier(600, Prize("💎", "১০ জেম", gems = 10), Prize("🎁", "এপিক স্টোর জিনিস", item = Rarity.Epic)),
             Tier(820, Prize("⭐", "৪০০ XP", xp = 400), Prize("💎", "৪০ জেম", gems = 40)),
-            Tier(1100, Prize("💰", "১৫০০ কয়েন", coins = 1500), Prize("🥇", "সোনার ফ্রেম", frame = "fr_gold")),
+            Tier(1100, Prize("💰", "১৫০০ কয়েন", coins = 1500), Prize("👑", "লেজেন্ডারি স্টোর জিনিস", item = Rarity.Legendary)),
         )
     }
 }

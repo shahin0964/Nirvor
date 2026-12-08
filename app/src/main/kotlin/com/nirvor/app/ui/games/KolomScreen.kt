@@ -92,7 +92,9 @@ fun KolomScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> 
         if (run.pens.any { it.off }) {
             sound.play(GameSound.S.Pocket)
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            delay(700)
+            // keep the clock going a little: the falling effect plays here
+            val end = run.frames.size + FALL_FX
+            while (m.frame < end) m.frame = withFrameNanos { (it - start) / 1e9f * 60f }
         }
         m.state = before.after(run.pens)
         m.run = null
@@ -155,6 +157,9 @@ fun KolomScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> 
 
 private const val EDGE = 26f
 
+/** Frames the falling effect lasts. */
+private const val FALL_FX = 42f
+
 private class KolomGeo(size: Size, val flip: Boolean) {
     // room around the table, so that a falling pen can be seen
     val k = min(size.width / (Kolom.W.toFloat() + 120), size.height / (Kolom.H.toFloat() + 120))
@@ -180,6 +185,15 @@ private fun KolomTable(profile: GameProfile, match: KolomMatch, me: Int, myTurn:
     val can by rememberUpdatedState(myTurn)
     val flip = me == 2
     val tilt = profile.player.tilt
+    // this game's own store looks
+    val trailItem = profile.equipped(Slot.Trail)
+    val trailColors = trailItem?.colors.orEmpty().map { Color(it) }
+    val fxItem = profile.equipped(Slot.Fx)
+    val fxColors = fxItem?.colors.orEmpty().map { Color(it) }
+    // the first frame each pen is off the table
+    val fell = remember(match.run) {
+        match.run?.let { r -> IntArray(2) { i -> r.frames.indexOfFirst { f -> Pen(f[i * 4].toDouble(), f[i * 4 + 1].toDouble(), 0.0, 0.0).off } } }
+    }
     Canvas(
         modifier.tableTilt(tilt).pointerInput(match) {
             detectDragGestures(
@@ -237,8 +251,21 @@ private fun KolomTable(profile: GameProfile, match: KolomMatch, me: Int, myTurn:
                 }
             }
         } else {
-            val f = run.frames[match.frame.toInt().coerceIn(0, run.frames.size - 1)]
+            val fi = match.frame.toInt().coerceIn(0, run.frames.size - 1)
+            val f = run.frames[fi]
+            val trailStyle = trailItem?.style ?: "none"
+            if (trailStyle != "none") for (i in 0..1) {
+                val pts = ((fi - 10).coerceAtLeast(0)..fi).map { k -> run.frames[k].let { fr -> g.at(fr[i * 4], fr[i * 4 + 1]) } }
+                if (pts.size > 1 && (pts.last() - pts.first()).getDistance() > 6 * g.k) trail(trailStyle, pts, Kolom.R.toFloat() * g.k * 1.2f, trailColors, match.frame / 60f)
+            }
             for (i in 0..1) pen(g, Pen(f[i * 4].toDouble(), f[i * 4 + 1].toDouble(), f[i * 4 + 2].toDouble(), f[i * 4 + 3].toDouble()), colors[i])
+            fell?.forEachIndexed { i, at ->
+                if (at < 0) return@forEachIndexed
+                val age = match.frame - at
+                if (age < 0 || age > FALL_FX) return@forEachIndexed
+                val fr = run.frames[at]
+                burst(fxItem?.style ?: "none", g.at(fr[i * 4], fr[i * 4 + 1]), 70 * g.k, age / FALL_FX, fxColors)
+            }
         }
     }
 }

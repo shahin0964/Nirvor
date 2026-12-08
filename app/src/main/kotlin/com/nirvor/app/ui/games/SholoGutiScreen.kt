@@ -80,6 +80,9 @@ private class GutiMatch {
     var busy by mutableStateOf(false)
     var movingTo by mutableIntStateOf(-1)
     var movingFrom by mutableIntStateOf(-1)
+
+    /** The piece being eaten by the hop on screen, or -1. */
+    var movingOver by mutableIntStateOf(-1)
     var progress by mutableFloatStateOf(0f)
     var hint by mutableStateOf<GutiMove?>(null)
     var lastFrom by mutableIntStateOf(-1)
@@ -96,12 +99,14 @@ private class GutiMatch {
     suspend fun hop(from: Int, to: Int, over: Int, anim: Animatable<Float, AnimationVector1D>) {
         movingFrom = from
         movingTo = to
+        movingOver = over
         progress = 0f
         anim.snapTo(0f)
         anim.animateTo(1f, tween(230)) { progress = value }
         state = state.hop(from, to, over)
         movingFrom = -1
         movingTo = -1
+        movingOver = -1
         lastFrom = from
         lastTo = to
     }
@@ -275,6 +280,12 @@ private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifie
     val tap = rememberUpdatedState(onTap)
     val tilt = profile.player.tilt
     val lift = if (tilt) 0.3f else 0f
+    // this game's own store looks
+    val style = profile.equipped(Slot.Piece)?.style ?: "plain"
+    val trailItem = profile.equipped(Slot.Trail)
+    val trailColors = trailItem?.colors.orEmpty().map { Color(it) }
+    val fxItem = profile.equipped(Slot.Fx)
+    val fxColors = fxItem?.colors.orEmpty().map { Color(it) }
     Canvas(
         modifier.tableTilt(tilt).pointerInput(Unit) {
             detectTapGestures { pos ->
@@ -306,13 +317,16 @@ private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifie
         for (p in 0 until GutiBoard.SIZE) {
             val c = s.cells[p].toInt()
             if (c == 0 || p == match.movingFrom) continue
-            guti(geo.at(p), radius, pieces[c - 1], lift)
+            guti(geo.at(p), radius, pieces[c - 1], lift, style)
         }
         if (match.movingFrom >= 0) {
             val a = geo.at(match.movingFrom)
             val b = geo.at(match.movingTo)
             val t = match.progress
-            guti(Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), radius * 1.12f, pieces[s.cells[match.movingFrom].toInt().coerceAtLeast(1) - 1], lift * 1.6f)
+            // the eaten piece goes with the effect, the moving one leaves its trail
+            if (match.movingOver >= 0) burst(fxItem?.style ?: "none", geo.at(match.movingOver), radius * 1.3f, t, fxColors)
+            trail(trailItem?.style ?: "none", (0..10).map { k -> val q = (t * k / 10f); Offset(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q) }, radius * 0.8f, trailColors, t * 3f)
+            guti(Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), radius * 1.12f, pieces[s.cells[match.movingFrom].toInt().coerceAtLeast(1) - 1], lift * 1.6f, style)
         }
 
         val sel = match.selected
@@ -336,14 +350,8 @@ private fun Board(profile: GameProfile, match: GutiMatch, flip: Boolean, modifie
     }
 }
 
-private fun DrawScope.guti(base: Offset, radius: Float, color: Color, lift: Float = 0f) {
+private fun DrawScope.guti(base: Offset, radius: Float, color: Color, lift: Float = 0f, style: String = "plain") {
     val at = if (lift > 0f) pieceSide(base, radius, color, radius * lift) else base
     if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.28f), radius, at + Offset(radius * 0.08f, radius * 0.16f))
-    drawCircle(
-        Brush.radialGradient(listOf(lighter(color), color), center = at - Offset(radius * 0.3f, radius * 0.35f), radius = radius * 1.3f),
-        radius,
-        at,
-    )
-    drawCircle(Color.Black.copy(alpha = 0.25f), radius, at, style = Stroke(radius * 0.08f))
-    drawCircle(Color.White.copy(alpha = 0.25f), radius * 0.62f, at, style = Stroke(radius * 0.07f))
+    gutiFace(style, at, radius, color)
 }

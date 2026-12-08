@@ -110,7 +110,8 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, onExit: () ->
         var next = 0
         val start = withFrameNanos { it }
         val last = run.frames.size - 1
-        val stop = last + if (m.drops.any { it.frame > last - 14 }) 14 else 2
+        val tail = if ((profile.equipped(Slot.Pocket)?.style ?: "none") != "none") POCKET_FX.toInt() else 14
+        val stop = last + if (m.drops.any { it.frame > last - tail }) tail else 2
         while (m.frame < stop) {
             m.frame = withFrameNanos { (it - start) / 1e9f * 60f }
             while (next < run.sounds.size && run.sounds[next].frame <= m.frame) {
@@ -221,6 +222,9 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, onExit: () ->
 
 private const val FRAME = 44f
 
+/** Frames a pocket effect lasts. */
+private const val POCKET_FX = 30f
+
 private class CarromGeo(size: Size, val flip: Boolean) {
     val side = min(size.width, size.height)
     val k = side / (Carrom.SIZE.toFloat() + FRAME * 2)
@@ -243,6 +247,13 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
     val can by rememberUpdatedState(myTurn)
     val tilt = profile.player.tilt
     val lift = if (tilt) 0.24f else 0f
+    // this game's own store looks
+    val strikerStyle = profile.equipped(Slot.Striker)?.style ?: "classic"
+    val coinStyle = profile.equipped(Slot.Piece)?.style ?: "rings"
+    val trailItem = profile.equipped(Slot.Trail)
+    val trailColors = trailItem?.colors.orEmpty().map { Color(it) }
+    val pocketItem = profile.equipped(Slot.Pocket)
+    val pocketColors = pocketItem?.colors.orEmpty().map { Color(it) }
     Canvas(
         modifier.tableTilt(tilt).pointerInput(match) {
             detectDragGestures(
@@ -262,11 +273,11 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
         val s = match.state
         val run = match.run
         if (run == null) {
-            for (i in 0 until Carrom.COINS) if (s.table.on[i]) coin(g, g.at(s.table.x[i], s.table.y[i]), i, coins, 1f, lift)
+            for (i in 0 until Carrom.COINS) if (s.table.on[i]) coin(g, g.at(s.table.x[i], s.table.y[i]), i, coins, 1f, lift, coinStyle)
             if (match.result == null) {
                 val at = g.at(match.striker.toDouble(), Carrom.baseY(s.turn))
                 aimOf(match.pull)?.takeIf { fits }?.let { guide(g, match, it) }
-                striker(g, at, strike, if (fits) 1f else 0.5f, lift)
+                striker(g, at, strike, if (fits) 1f else 0.5f, lift, strikerStyle)
                 if (!fits) drawCircle(Color.Red, Carrom.STRIKER.toFloat() * g.k, at, style = Stroke(3f * g.k))
             }
         } else {
@@ -274,14 +285,29 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
             val a = run.frames[f.toInt().coerceIn(0, run.frames.size - 1)]
             val b = run.frames[(f.toInt() + 1).coerceIn(0, run.frames.size - 1)]
             val t = f - f.toInt()
+            // the trail behind the moving striker: where it was in the last frames
+            val trailStyle = trailItem?.style ?: "none"
+            if (trailStyle != "none") {
+                val fi = f.toInt()
+                val pts = ((fi - 12).coerceAtLeast(0)..fi.coerceAtMost(run.frames.size - 1)).mapNotNull { k ->
+                    val fr = run.frames[k]
+                    val x = fr[Carrom.STRIKER_AT * 2]
+                    if (x.isNaN()) null else g.at(x, fr[Carrom.STRIKER_AT * 2 + 1])
+                }
+                trail(trailStyle, pts, Carrom.STRIKER.toFloat() * g.k, trailColors, f / 60f)
+            }
+            val pocketStyle = pocketItem?.style ?: "none"
             for (d in match.drops) {
                 val age = f - d.frame
-                if (age < 0 || age > 14) continue
+                if (age < 0 || age > POCKET_FX) continue
                 val px = if (d.x < Carrom.SIZE / 2) Carrom.POCKET else Carrom.SIZE - Carrom.POCKET
                 val py = if (d.y < Carrom.SIZE / 2) Carrom.POCKET else Carrom.SIZE - Carrom.POCKET
+                // the pocket effect when a puck (not the striker) falls in
+                if (d.disc != Carrom.STRIKER_AT) burst(pocketStyle, g.at(px.toFloat(), py.toFloat()), 34 * g.k, age / POCKET_FX, pocketColors)
+                if (age > 14) continue
                 val q = age / 14f
                 val at = g.at(d.x + (px.toFloat() - d.x) * q, d.y + (py.toFloat() - d.y) * q)
-                if (d.disc == Carrom.STRIKER_AT) striker(g, at, strike, 1 - q) else coin(g, at, d.disc, coins, 1 - q)
+                if (d.disc == Carrom.STRIKER_AT) striker(g, at, strike, 1 - q, style = strikerStyle) else coin(g, at, d.disc, coins, 1 - q, style = coinStyle)
             }
             for (i in 0 until 20) {
                 val x = a[i * 2]
@@ -289,7 +315,7 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
                 val y = a[i * 2 + 1]
                 val nx = if (b[i * 2].isNaN()) x else x + (b[i * 2] - x) * t
                 val ny = if (b[i * 2].isNaN()) y else y + (b[i * 2 + 1] - y) * t
-                if (i == Carrom.STRIKER_AT) striker(g, g.at(nx, ny), strike, 1f, lift) else coin(g, g.at(nx, ny), i, coins, 1f, lift)
+                if (i == Carrom.STRIKER_AT) striker(g, g.at(nx, ny), strike, 1f, lift, strikerStyle, f * 9f) else coin(g, g.at(nx, ny), i, coins, 1f, lift, coinStyle)
             }
         }
     }
@@ -354,32 +380,22 @@ private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>) {
     }
 }
 
-private fun DrawScope.coin(g: CarromGeo, base: Offset, i: Int, colors: List<Color>, scale: Float, lift: Float = 0f) {
+private fun DrawScope.coin(g: CarromGeo, base: Offset, i: Int, colors: List<Color>, scale: Float, lift: Float = 0f, style: String = "rings") {
     val c = if (i == Carrom.QUEEN) Color(0xFFD3193B) else if (i < 9) colors[0] else colors[1]
     val r = Carrom.COIN.toFloat() * g.k * scale
     if (r <= 0) return
     val at = if (lift > 0f) pieceSide(base, r, c, r * lift) else base
     if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.3f), r, at + Offset(r * 0.12f, r * 0.2f))
-    drawCircle(Brush.radialGradient(listOf(lerp(c, Color.White, 0.4f), c, lerp(c, Color.Black, 0.18f)), at - Offset(r * 0.35f, r * 0.4f), r * 1.7f), r, at)
-    val ring = if (c.red + c.green + c.blue > 1.5f) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.3f)
-    drawCircle(ring, r * 0.95f, at, style = Stroke(r * 0.07f))
-    drawCircle(ring, r * 0.66f, at, style = Stroke(r * 0.08f))
-    drawCircle(ring, r * 0.32f, at, style = Stroke(r * 0.08f))
-    if (i == Carrom.QUEEN) drawCircle(Color(0xFFFFD54A), r * 0.2f, at)
+    // the queen keeps the classic look so it is always easy to see
+    puckFace(if (i == Carrom.QUEEN) "rings" else style, at, r, c, i == Carrom.QUEEN)
 }
 
-private fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale: Float, lift: Float = 0f) {
+private fun DrawScope.striker(g: CarromGeo, base: Offset, c: List<Color>, scale: Float, lift: Float = 0f, style: String = "classic", spin: Float = 0f) {
     val r = Carrom.STRIKER.toFloat() * g.k * scale
     if (r <= 0) return
     val at = if (lift > 0f) pieceSide(base, r, c[0], r * lift) else base
     if (lift <= 0f) drawCircle(Color.Black.copy(alpha = 0.34f), r, at + Offset(r * 0.12f, r * 0.2f))
-    drawCircle(Brush.radialGradient(listOf(lerp(c[0], Color.White, 0.5f), c[0]), at - Offset(r * 0.35f, r * 0.4f), r * 1.6f), r, at)
-    drawCircle(c[1], r * 0.88f, at, style = Stroke(r * 0.12f))
-    for (i in 0 until 6) {
-        val a = i * Math.PI / 3
-        drawCircle(c[1], r * 0.12f, at + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * 0.5f))
-    }
-    drawCircle(c[1], r * 0.2f, at)
+    strikerFace(style, at, r, c, spin)
 }
 
 /** The aim line: to the first coin or cushion, and where that coin would go. */

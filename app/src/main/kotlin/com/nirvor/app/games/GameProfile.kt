@@ -102,6 +102,12 @@ class GameProfile private constructor(context: Context, val game: GameId) {
         return BuyResult.Ok
     }
 
+    /** A store thing won in a box or the event pass. */
+    fun grant(item: StoreItem) {
+        if (item.slot == Slot.Avatar) player.adopt(listOf(item.id), null)
+        else if (item.keepable && !owns(item)) save(data.copy(owned = data.owned + item.id))
+    }
+
     fun equip(item: StoreItem) {
         if (item.slot == Slot.Avatar) player.adopt(emptyList(), item.id)
         else if (item.keepable && owns(item)) save(data.copy(equipped = data.equipped + (item.slot to item.id)))

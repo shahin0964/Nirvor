@@ -1,6 +1,10 @@
 package com.nirvor.app.ui.games
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -52,6 +56,10 @@ private class DagMatch {
     var hint by mutableIntStateOf(-1)
     var result by mutableStateOf<MatchEnd?>(null)
     var undo by mutableStateOf(listOf<DagState>())
+
+    /** Boxes just taken, for the effect, and how far it is (0..1). */
+    var fxBoxes by mutableStateOf(listOf<Int>())
+    var fxT by mutableFloatStateOf(1f)
 }
 
 /** দাগ টানা: dots and boxes, against the bot, a friend on the same phone, or online. */
@@ -60,6 +68,7 @@ fun DagScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> Un
     var round by remember { mutableIntStateOf(0) }
     val match = remember(round) { DagMatch() }
     val anim = remember { Animatable(0f) }
+    val fxAnim = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val sound = rememberSound(profile)
@@ -78,7 +87,15 @@ fun DagScreen(profile: GameProfile, name: String, rival: Rival, onExit: () -> Un
         val closes = m.state.closes(line)
         sound.play(if (closes > 0) GameSound.S.Pocket else GameSound.S.Tap)
         if (closes > 0) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val before = m.state
         m.state = m.state.play(line)
+        if (closes > 0) {
+            m.fxBoxes = (0 until DagBoard.BOXES).filter { before.owner[it].toInt() == 0 && m.state.owner[it].toInt() != 0 }
+            scope.launch {
+                fxAnim.snapTo(0f)
+                fxAnim.animateTo(1f, tween(650)) { m.fxT = value }
+            }
+        }
         m.drawing = -1
         m.last = line
         m.busy = false
@@ -167,6 +184,13 @@ private fun DagPaper(profile: GameProfile, match: DagMatch, pieces: List<Color>,
     val c = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFFFFDF5, 0xFF8AA4C8, 0xFF334155)).map { Color(it) }
     val tap by rememberUpdatedState(onTap)
     val tilt = profile.player.tilt
+    // this game's own store looks
+    val lineStyle = profile.equipped(Slot.Line)?.style ?: "pen"
+    val fxItem = profile.equipped(Slot.Fx)
+    val fxColors = fxItem?.colors.orEmpty().map { Color(it) }
+    val time by rememberInfiniteTransition(label = "lines").animateFloat(
+        0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "lines",
+    )
     Canvas(
         modifier.tableTilt(tilt).pointerInput(Unit) {
             detectTapGestures { pos ->
@@ -215,9 +239,13 @@ private fun DagPaper(profile: GameProfile, match: DagMatch, pieces: List<Color>,
         for (l in 0 until DagBoard.LINES) {
             if (!s.lines[l]) continue
             val who = s.drawnBy[l].toInt().coerceAtLeast(1)
-            stick(g, l, pieces[who - 1], 1f, lift, l == match.last)
+            stick(g, l, pieces[who - 1], 1f, lift, l == match.last, lineStyle, time)
         }
-        if (match.drawing >= 0) stick(g, match.drawing, pieces[s.turn - 1], match.progress, lift, true)
+        if (match.drawing >= 0) stick(g, match.drawing, pieces[s.turn - 1], match.progress, lift, true, lineStyle, time)
+        if (match.fxT < 1f) for (b in match.fxBoxes) {
+            val center = g.dot(b / DagBoard.B, b % DagBoard.B) + Offset(g.cell / 2, g.cell / 2)
+            burst(fxItem?.style ?: "none", center, g.cell * 0.45f, match.fxT, fxColors)
+        }
 
         if (match.hint >= 0) {
             val (a, b) = g.ends(match.hint)
@@ -235,7 +263,7 @@ private fun DagPaper(profile: GameProfile, match: DagMatch, pieces: List<Color>,
     }
 }
 
-private fun DrawScope.stick(g: DagGeo, l: Int, color: Color, progress: Float, lift: Float, glow: Boolean) {
+private fun DrawScope.stick(g: DagGeo, l: Int, color: Color, progress: Float, lift: Float, glow: Boolean, style: String = "pen", time: Float = 0f) {
     val (a, b0) = g.ends(l)
     val b = a + (b0 - a) * progress
     val w = g.cell * 0.11f
@@ -245,6 +273,5 @@ private fun DrawScope.stick(g: DagGeo, l: Int, color: Color, progress: Float, li
         drawLine(darker(color, 0.4f), a, b, w, StrokeCap.Round)
     }
     val up = Offset(0f, lift)
-    drawLine(color, a - up, b - up, w, StrokeCap.Round)
-    drawLine(Color.White.copy(alpha = 0.35f), a - up - Offset(0f, w * 0.18f), b - up - Offset(0f, w * 0.18f), w * 0.28f, StrokeCap.Round)
+    styledLine(style, a - up, b - up, color, w, time)
 }

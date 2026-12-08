@@ -108,10 +108,7 @@ fun GameHost(game: GameId, name: String, onBack: () -> Unit) {
             0 -> PlayTab(profile, onOnline = { lobby = true }) { rival = it }
             1 -> RewardsTab(profile)
             2 -> EventPass(profile, java.time.LocalDate.now().toEpochDay())
-            3 -> {
-                PremiumStore(profile)
-                StoreTab(game, profile)
-            }
+            3 -> GameStore(profile)
             else -> ProfileTab(profile)
         }
     }
@@ -250,135 +247,7 @@ internal fun SmallButton(label: String, color: Color, enabled: Boolean = true, o
     )
 }
 
-// ---------------------------------------------------------------- store
-
-@Composable
-private fun StoreTab(game: GameId, profile: GameProfile) {
-    val context = LocalContext.current
-    var asking by remember { mutableStateOf<StoreItem?>(null) }
-    val items = remember(game) { Stores.of(game) }
-    Slot.entries.forEach { slot ->
-        val list = items.filter { it.slot == slot }
-        if (list.isEmpty()) return@forEach
-        RText(slot.title, 22, FontWeight.Bold, C.Ink, Modifier.padding(top = 6.r))
-        list.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.r)) {
-                row.forEach { item ->
-                    StoreCell(item, profile, Modifier.weight(1f)) {
-                        if (item.keepable && profile.owns(item)) profile.equip(item) else asking = item
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-
-    asking?.let { item ->
-        AlertDialog(
-            onDismissRequest = { asking = null },
-            containerColor = Color.White,
-            title = { RText("${item.name} কিনবেন?", 23, FontWeight.Bold, C.Ink) },
-            text = { RText("দাম ${price(item)}", 19, FontWeight.Medium, C.StatLabel) },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = null
-                    val msg = when (profile.buy(item)) {
-                        BuyResult.Ok -> "✅ ${item.name} কেনা হয়েছে"
-                        BuyResult.NoMoney -> if (item.gems) "জেম কম আছে" else "কয়েন কম আছে"
-                        BuyResult.LowLevel -> "লেভেল ${bnNum(item.level)} লাগবে"
-                        BuyResult.Owned -> "আগেই কেনা আছে"
-                    }
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }) { RText("কিনুন", 19, FontWeight.SemiBold, TGreen) }
-            },
-            dismissButton = { TextButton(onClick = { asking = null }) { RText("না", 19, FontWeight.Medium, C.Hint) } },
-        )
-    }
-}
-
-private fun price(item: StoreItem) = (if (item.gems) "💎 " else "🪙 ") + bnNum(item.price)
-
-@Composable
-private fun StoreCell(item: StoreItem, profile: GameProfile, modifier: Modifier, onTap: () -> Unit) {
-    val d = profile.data
-    val owned = item.keepable && profile.owns(item)
-    val used = owned && profile.equipped(item.slot)?.id == item.id
-    val locked = !owned && d.level < item.level
-    Column(
-        modifier
-            .clip(RoundedCornerShape(22.r))
-            .background(Color.White)
-            .border(if (used) 2.5.r else 1.r, if (used) TGreen else C.TodayBorder, RoundedCornerShape(22.r))
-            // premium (gem) things shine and glow
-            .then(if (item.gems) Modifier.shine(0.35f).glowBorder(Rainbow, 22.r) else Modifier)
-            .clickable(enabled = !used && !locked, onClick = onTap)
-            .padding(16.r),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(if (item.gems) Modifier.bob(5f) else Modifier) { ItemPreview(item) }
-        Spacer(Modifier.height(10.r))
-        RText(item.name, 19, FontWeight.SemiBold, C.Ink)
-        if (item.note.isNotEmpty()) RText(item.note, 15, FontWeight.Normal, C.StatLabelBn, maxLines = 2, align = TextAlign.Center)
-        if (item.slot == Slot.Power) RText("আছে ${bnNum(d.counter(item.counter))}", 15, FontWeight.Medium, C.Hint)
-        Spacer(Modifier.height(10.r))
-        val label = when {
-            used -> "✔ চলছে"
-            owned -> "ব্যবহার করুন"
-            locked -> "🔒 লেভেল ${bnNum(item.level)}"
-            else -> price(item)
-        }
-        RText(
-            label,
-            17,
-            FontWeight.SemiBold,
-            if (used) TGreen else if (locked) C.Hint else if (owned) C.Ink else if (item.gems) GemInk else CoinInk,
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(
-                    when {
-                        used -> TGreen.copy(alpha = 0.12f)
-                        locked || owned -> C.CalBg
-                        item.gems -> Color(0xFFEDE4FF)
-                        else -> Color(0xFFFFF1CC)
-                    }
-                )
-                .padding(horizontal = 18.r, vertical = 8.r),
-        )
-    }
-}
-
-@Composable
-private fun ItemPreview(item: StoreItem) {
-    val colors = item.colors.map { Color(it) }
-    when {
-        item.slot == Slot.Board && colors.size >= 3 -> Box(
-            Modifier.fillMaxWidth().height(92.r).clip(RoundedCornerShape(16.r)).background(colors[0])
-                .border(6.r, colors[1], RoundedCornerShape(16.r)),
-            contentAlignment = Alignment.Center,
-        ) { RText("╳", 44, FontWeight.Bold, colors[2]) }
-        item.slot == Slot.Striker && colors.size >= 2 -> Box(Modifier.height(92.r), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(74.r).clip(CircleShape).background(colors[0]).border(7.r, colors[1], CircleShape))
-        }
-        item.slot == Slot.Pen && colors.size >= 2 -> Row(Modifier.fillMaxWidth().height(92.r), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Box(Modifier.width(130.r).height(20.r).clip(RoundedCornerShape(topStart = 12.r, bottomStart = 12.r)).background(colors[0]))
-            Box(Modifier.width(60.r).height(24.r).clip(RoundedCornerShape(topEnd = 12.r, bottomEnd = 12.r)).background(colors[1]))
-        }
-        item.slot == Slot.Piece && colors.size >= 2 -> Row(
-            Modifier.height(92.r),
-            horizontalArrangement = Arrangement.spacedBy(14.r),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            colors.take(2).forEach { c ->
-                Box(
-                    Modifier.size(58.r).clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(lighter(c), c)))
-                        .border(2.r, Color.Black.copy(alpha = 0.25f), CircleShape),
-                )
-            }
-        }
-        else -> Box(Modifier.height(92.r), contentAlignment = Alignment.Center) { RText(item.emoji, if (item.slot == Slot.Piece) 44 else 54, FontWeight.Normal, C.Ink) }
-    }
-}
+// The store of each game is in Store.kt.
 
 internal fun lighter(c: Color) = androidx.compose.ui.graphics.lerp(c, Color.White, 0.45f)
 

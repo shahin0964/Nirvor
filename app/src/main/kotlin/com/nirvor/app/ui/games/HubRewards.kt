@@ -209,7 +209,7 @@ private fun LuckyBoxes(profile: GameProfile, onOpen: (List<Prize>) -> Unit) {
     }
     GameCard {
         RText("📦 লাকি বক্স", 21, FontWeight.Bold, C.Ink)
-        RText("কয়েন, জেম, XP, পাওয়ার, ফ্রেম, এমনকি VIP!", 15, FontWeight.Normal, C.StatLabelBn)
+        RText("কয়েন, জেম, XP, পাওয়ার, এই খেলার স্টোরের জিনিস, এমনকি VIP!", 15, FontWeight.Normal, C.StatLabelBn)
         Spacer(Modifier.height(12.r))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.r)).background(Brush.horizontalGradient(listOf(Color(0xFFFFF1CC), Color(0xFFFFE0A3)))).padding(14.r),
@@ -340,7 +340,7 @@ internal fun EventPass(profile: GameProfile, day: Long) {
             onDismissRequest = { buying = 0 },
             containerColor = Color.White,
             title = { RText("👑 প্রিমিয়াম পাস", 24, FontWeight.Bold, C.Ink) },
-            text = { RText("এই সপ্তাহের সব প্রিমিয়াম পুরস্কার (VIP, সোনার ফ্রেম, ৫০+ জেম…) খুলে যাবে। দাম 💎 ${bnNum(Hub.PASS_GEMS)}।", 18, FontWeight.Normal, C.StatLabel, maxLines = 5, lineHeight = 27) },
+            text = { RText("এই সপ্তাহের সব প্রিমিয়াম পুরস্কার (VIP, লেজেন্ডারি স্টোর জিনিস, ৪০ জেম…) খুলে যাবে। দাম 💎 ${bnNum(Hub.PASS_GEMS)}।", 18, FontWeight.Normal, C.StatLabel, maxLines = 5, lineHeight = 27) },
             confirmButton = {
                 TextButton(onClick = {
                     buying = 0

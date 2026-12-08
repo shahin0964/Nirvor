@@ -3,6 +3,7 @@ package com.nirvor.app.games
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import com.nirvor.app.R
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -21,10 +22,21 @@ class GameSound(context: Context, private val player: PlayerProfile) {
 
     private val ids: Map<S, Int> = try {
         val dir = File(context.cacheDir, "gamesound").apply { mkdirs() }
+        val rawIds = mapOf(
+            S.Hit to R.raw.carrom_hit,
+            S.Wall to R.raw.carrom_wall,
+            S.Pocket to R.raw.carrom_pocket,
+            S.Slide to R.raw.carrom_slide,
+        )
         S.entries.associateWith { s ->
-            val f = File(dir, "${s.name}2.wav")
-            if (!f.exists()) f.writeBytes(wav(make(s)))
-            pool.load(f.absolutePath, 1)
+            val raw = rawIds[s]
+            if (raw != null) {
+                pool.load(context, raw, 1)
+            } else {
+                val f = File(dir, "${s.name}2.wav")
+                if (!f.exists()) f.writeBytes(wav(make(s)))
+                pool.load(f.absolutePath, 1)
+            }
         }
     } catch (e: Exception) {
         emptyMap() // no space: play silently

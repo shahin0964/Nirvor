@@ -209,6 +209,7 @@ internal fun CarromHome(
                         ModeRow(CarromMode.Freestyle, Color(0xFFF59E0B), Color(0xFFD97706), points = true) { pickMode = CarromMode.Freestyle }
                         ModeRow(CarromMode.Champions, Color(0xFF0284C7), Color(0xFF0369A1), badge = "🏆") { subPage = CarromSubPage.Tournament }
                         ModeRow(CarromMode.Challenge, Color(0xFF4F46E5), Color(0xFF3730A3), badge = "⚡") { pickMode = CarromMode.Challenge }
+                        ModeRow(CarromMode.Offline, Color(0xFF0D9488), Color(0xFF0F766E), hasQueen = true) { onPlay(CarromMode.Offline, Rival.Local) }
                     }
                 }
 
@@ -236,18 +237,9 @@ internal fun CarromHome(
     }
 
     pickMode?.let { mode ->
-        val dynLevel = when {
-            d.level >= 5 -> BotLevel.Hard
-            d.level >= 3 -> BotLevel.Medium
-            else -> BotLevel.Easy
-        }
         ModeLaunchDialog(
             mode = mode,
             onDismiss = { pickMode = null },
-            onAutoBot = {
-                pickMode = null
-                onPlay(mode, Rival.Bot(dynLevel))
-            },
             onLocal = {
                 pickMode = null
                 onPlay(mode, Rival.Local)
@@ -373,6 +365,7 @@ private fun MiniCarromIcon(mode: CarromMode, modifier: Modifier) {
         CarromMode.Freestyle -> Triple(Color(0xFF78350F), Color(0xFF22C55E), Color(0xFFF5DEAF))
         CarromMode.Champions -> Triple(Color(0xFF0F172A), Color(0xFFFACC15), Color(0xFFE2E8F0))
         CarromMode.Challenge -> Triple(Color(0xFF450A0A), Color(0xFFC084FC), Color(0xFFFDE6C4))
+        CarromMode.Offline -> Triple(Color(0xFF134E4A), Color(0xFF2DD4BF), Color(0xFFF3E2C7))
     }
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
@@ -437,7 +430,6 @@ private fun FriendsTab(profile: GameProfile, onOnline: () -> Unit, onPlay: (Riva
 private fun ModeLaunchDialog(
     mode: CarromMode,
     onDismiss: () -> Unit,
-    onAutoBot: () -> Unit,
     onLocal: () -> Unit,
     onOnline: () -> Unit,
 ) {
@@ -450,7 +442,6 @@ private fun ModeLaunchDialog(
                 RText(mode.sub, 16, FontWeight.Normal, C.StatLabelBn, maxLines = 2)
                 Spacer(Modifier.height(4.r))
                 RoundButton("🚀 অনলাইন ম্যাচ", TGreen, Modifier.fillMaxWidth(), onClick = onOnline)
-                RoundButton("🤖 দ্রুত খেলা (বট)", Color(0xFFD97706), Modifier.fillMaxWidth(), onClick = onAutoBot)
                 RoundButton("👥 এক ফোনে দুজন", Color(0xFF2563EB), Modifier.fillMaxWidth(), onClick = onLocal)
             }
         },

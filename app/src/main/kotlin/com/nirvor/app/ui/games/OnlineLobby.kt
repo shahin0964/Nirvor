@@ -64,7 +64,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
         code = ""
     }
 
-    fun start(label: String, block: suspend (Matchmaker) -> Session?) {
+    fun start(label: String, fallbackToBot: Boolean = false, block: suspend (Matchmaker) -> Session?) {
         if (job != null) return
         if (!com.nirvor.app.games.net.AntiCheat.isGenuine(context)) {
             error = "নিরাপত্তা যাচাই ব্যর্থ হয়েছে — অফিশিয়াল অ্যাপ ব্যবহার করুন"
@@ -86,7 +86,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
             } catch (e: DeniedException) {
                 error = "অনলাইন সার্ভার এখনো চালু করা হয়নি"
             } catch (e: Exception) {
-                error = "ইন্টারনেট সংযোগে সমস্যা, আবার চেষ্টা করুন"
+                if (fallbackToBot) onBot() else error = "ইন্টারনেট সংযোগে সমস্যা, আবার চেষ্টা করুন"
             }
             job = null
             code = ""
@@ -136,7 +136,7 @@ internal fun OnlineLobby(profile: GameProfile, onBack: () -> Unit, onBot: () -> 
             else -> {
                 if (error.isNotEmpty()) GameCard { RText("⚠️ $error", 18, FontWeight.SemiBold, C.Danger, maxLines = 3) }
                 RoundButton("⚡ দ্রুত ম্যাচ", TGreen, Modifier.fillMaxWidth()) {
-                    start("খেলোয়াড় খোঁজা হচ্ছে…") { m ->
+                    start("খেলোয়াড় খোঁজা হচ্ছে…", fallbackToBot = true) { m ->
                         withTimeoutOrNull(QUICK_WAIT) { m.quick() } ?: null.also { toBot = true }
                     }
                 }

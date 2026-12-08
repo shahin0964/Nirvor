@@ -331,6 +331,7 @@ private fun modePalette(mode: CarromMode, equipped: List<Color>): Pair<List<Colo
     CarromMode.Freestyle -> listOf(Color(0xFFF3DDB3), Color(0xFF78350F), Color(0xFF451A03)) to Color(0xFF22C55E)
     CarromMode.Champions -> listOf(Color(0xFFE2E8F0), Color(0xFF0F172A), Color(0xFF334155)) to Color(0xFFFACC15)
     CarromMode.Challenge -> listOf(Color(0xFFFDE6C4), Color(0xFF7F1D1D), Color(0xFF450A0A)) to Color(0xFFC084FC)
+    CarromMode.Offline -> equipped to Color(0xFF14B8A6)
 }
 
 @Composable
@@ -654,6 +655,7 @@ private fun DrawScope.guide(
         end = to,
     )
     // Soft outer glow + crisp realistic dotted/laser aim line
+    val dash = if (aimStyle == "laser") null else PathEffect.dashPathEffect(floatArrayOf(10 * g.k, 11 * g.k))
     drawLine(color.copy(alpha = if (aimStyle == "neon" || aimStyle == "laser") 0.3f else 0.16f), from, to, (if (aimStyle == "neon") 13f else 10f) * g.k, cap = StrokeCap.Round)
     drawLine(
         brush = lineBrush,
@@ -661,7 +663,7 @@ private fun DrawScope.guide(
         end = to,
         strokeWidth = 4.2f * g.k,
         cap = StrokeCap.Round,
-        pathEffect = if (aimStyle == "laser") null else PathEffect.dashPathEffect(floatArrayOf(10 * g.k, 11 * g.k)),
+        pathEffect = dash,
     )
     if (reached) {
         drawCircle(color.copy(alpha = 0.25f), r.toFloat() * g.k, to)
@@ -671,15 +673,39 @@ private fun DrawScope.guide(
             val ny = t.y[hit] - (y + dy * best)
             val n = hypot(nx, ny).coerceAtLeast(1.0)
             val len = if (match.longAim) 330.0 else 45.0 + aimStat.coerceIn(1, 10) * 18.0
-            val cFrom = g.at(t.x[hit], t.y[hit])
-            val cTo = g.at(t.x[hit] + nx / n * len, t.y[hit] + ny / n * len)
-            drawLine(
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.15f)), cFrom, cTo),
-                cFrom,
-                cTo,
-                3.5f * g.k,
-                cap = StrokeCap.Round,
-            )
+            val pts = reflectedGuidePoints(t.x[hit], t.y[hit], nx / n, ny / n, len, Carrom.COIN)
+            for (k in 0 until pts.lastIndex) {
+                val p0 = g.at(pts[k].first, pts[k].second)
+                val p1 = g.at(pts[k + 1].first, pts[k + 1].second)
+                val a0 = (0.95f - k * 0.3f).coerceAtLeast(0.25f)
+                val a1 = (0.20f - k * 0.08f).coerceAtLeast(0.08f)
+                drawLine(
+                    Brush.linearGradient(listOf(Color.White.copy(alpha = a0), Color.White.copy(alpha = a1)), p0, p1),
+                    p0,
+                    p1,
+                    3.5f * g.k,
+                    cap = StrokeCap.Round,
+                )
+            }
+        } else if (maxAimDist > best + 8.0) {
+            // Striker hits board wall with remaining aim range: reflect inside board like Carrom Pool
+            val wx = x + dx * best
+            val wy = y + dy * best
+            val rdx = if (wx <= r + 0.5 || wx >= Carrom.SIZE - r - 0.5) -dx else dx
+            val rdy = if (wy <= r + 0.5 || wy >= Carrom.SIZE - r - 0.5) -dy else dy
+            val bouncePts = reflectedGuidePoints(wx, wy, rdx, rdy, (maxAimDist - best).coerceAtMost(260.0), r)
+            for (k in 0 until bouncePts.lastIndex) {
+                val p0 = g.at(bouncePts[k].first, bouncePts[k].second)
+                val p1 = g.at(bouncePts[k + 1].first, bouncePts[k + 1].second)
+                drawLine(
+                    color.copy(alpha = (0.72f - k * 0.25f).coerceAtLeast(0.2f)),
+                    p0,
+                    p1,
+                    3.6f * g.k,
+                    cap = StrokeCap.Round,
+                    pathEffect = dash,
+                )
+            }
         }
     }
     // Realistic pull-back power bow behind the striker
@@ -688,4 +714,45 @@ private fun DrawScope.guide(
     drawLine(color.copy(alpha = 0.85f), from, back, 8 * g.k, cap = StrokeCap.Round)
     drawCircle(Color.White, 10 * g.k, back)
     drawCircle(color, 7.5f * g.k, back)
+}
+
+/** Traces a guide segment of [maxDist] inside the board walls, reflecting off cushions like Carrom Pool. */
+private fun reflectedGuidePoints(
+    startX: Double,
+    startY: Double,
+    dirX: Double,
+    dirY: Double,
+    maxDist: Double,
+    radius: Double,
+): List<Pair<Double, Double>> {
+    val minB = radius
+    val maxB = Carrom.SIZE - radius
+    var cx = startX.coerceIn(minB, maxB)
+    var cy = startY.coerceIn(minB, maxB)
+    var vx = dirX
+    var vy = dirY
+    var rem = maxDist
+    val pts = mutableListOf(cx to cy)
+    repeat(3) {
+        if (rem <= 0.5) return pts
+        val tx = when {
+            vx > 1e-6 -> (maxB - cx) / vx
+            vx < -1e-6 -> (minB - cx) / vx
+            else -> Double.POSITIVE_INFINITY
+        }.coerceAtLeast(0.0)
+        val ty = when {
+            vy > 1e-6 -> (maxB - cy) / vy
+            vy < -1e-6 -> (minB - cy) / vy
+            else -> Double.POSITIVE_INFINITY
+        }.coerceAtLeast(0.0)
+        val step = min(rem, min(tx, ty))
+        cx = (cx + vx * step).coerceIn(minB, maxB)
+        cy = (cy + vy * step).coerceIn(minB, maxB)
+        pts.add(cx to cy)
+        rem -= step
+        if (rem <= 0.5) return pts
+        if (tx <= ty + 1e-4) vx = -vx
+        if (ty <= tx + 1e-4) vy = -vy
+    }
+    return pts
 }

@@ -599,9 +599,8 @@ private fun CarromSettingsDialog(profile: GameProfile, onDismiss: () -> Unit) {
         title = { RText("⚙️ ক্যারাম সেটিংস", 20, FontWeight.Bold, C.Ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.r)) {
-                SettingToggle("🔊 খেলার সাউন্ড", p.sound) { p.sound = it }
-                SettingToggle("📳 ভাইব্রেশন", p.haptic) { p.haptic = it }
-                SettingToggle("🧊 ২.৫D বোর্ড", p.tilt) { p.tilt = it }
+                SettingToggle("🔊 খেলার সাউন্ড", p.sound) { p.switchSound() }
+                SettingToggle("🧊 ২.৫D বোর্ড", p.tilt) { p.switchTilt() }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { RText("ঠিক আছে", 17, FontWeight.Bold, TGreen) } },

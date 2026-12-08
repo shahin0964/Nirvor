@@ -1,12 +1,16 @@
 package com.nirvor.app.ui.games
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -217,17 +221,17 @@ fun CarromScreen(profile: GameProfile, name: String, rival: Rival, mode: CarromM
         },
     ) { mod ->
         Column(mod) {
-            CarromBoard(profile, match, me == 2, myTurn, fits, Modifier.fillMaxWidth().weight(1f)) { release() }
+            CarromBoard(profile, match, mode, me == 2, myTurn, fits, Modifier.fillMaxWidth().weight(1f)) { release() }
             val flip = me == 2
             val shown = if (flip) Carrom.BASE_MIN + Carrom.BASE_MAX - match.striker else match.striker
-            Slider(
+            CarromStrikerSlider(
+                profile = profile,
                 value = shown.coerceIn(Carrom.BASE_MIN.toFloat(), Carrom.BASE_MAX.toFloat()),
-                onValueChange = { v -> if (myTurn) match.striker = if (flip) Carrom.BASE_MIN + Carrom.BASE_MAX - v else v },
                 enabled = myTurn,
-                valueRange = Carrom.BASE_MIN.toFloat()..Carrom.BASE_MAX.toFloat(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 40.r),
-                colors = SliderDefaults.colors(thumbColor = Color(profile.game.colorB), activeTrackColor = Color(profile.game.colorA), inactiveTrackColor = Color(profile.game.colorA).copy(alpha = 0.35f)),
-            )
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.r, vertical = 6.r),
+            ) { v ->
+                if (myTurn) match.striker = if (flip) Carrom.BASE_MIN + Carrom.BASE_MAX - v else v
+            }
         }
     }
 }
@@ -250,9 +254,101 @@ private class CarromGeo(size: Size, val flip: Boolean) {
     fun at(x: Double, y: Double) = at(x.toFloat(), y.toFloat())
 }
 
+private fun modePalette(mode: CarromMode, equipped: List<Color>): Pair<List<Color>, Color> = when (mode) {
+    CarromMode.DiscPool -> listOf(Color(0xFFEBD2AD), Color(0xFF1E3A8A), Color(0xFF1E293B)) to Color(0xFF38BDF8)
+    CarromMode.Classic -> equipped to Color(0xFFF59E0B)
+    CarromMode.Freestyle -> listOf(Color(0xFFF3DDB3), Color(0xFF78350F), Color(0xFF451A03)) to Color(0xFF22C55E)
+    CarromMode.Champions -> listOf(Color(0xFFE2E8F0), Color(0xFF0F172A), Color(0xFF334155)) to Color(0xFFFACC15)
+    CarromMode.Challenge -> listOf(Color(0xFFFDE6C4), Color(0xFF7F1D1D), Color(0xFF450A0A)) to Color(0xFFC084FC)
+}
+
 @Composable
-private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean, myTurn: Boolean, fits: Boolean, modifier: Modifier, onRelease: () -> Unit) {
-    val board = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFF0D2A0, 0xFF5B3216, 0xFF3A2413)).map { Color(it) }
+private fun CarromStrikerSlider(
+    profile: GameProfile,
+    value: Float,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onValueChange: (Float) -> Unit,
+) {
+    val strike = (profile.equipped(Slot.Striker)?.colors ?: listOf(0xFFFFF7E6, 0xFFC0392B)).map { Color(it) }
+    val strikerStyle = profile.equipped(Slot.Striker)?.style ?: "classic"
+    val minV = Carrom.BASE_MIN.toFloat()
+    val maxV = Carrom.BASE_MAX.toFloat()
+    val can by rememberUpdatedState(enabled)
+    val onChange by rememberUpdatedState(onValueChange)
+
+    fun mapX(x: Float, width: Float): Float {
+        val pad = width * 0.09f
+        val usable = (width - pad * 2).coerceAtLeast(1f)
+        val frac = ((x - pad) / usable).coerceIn(0f, 1f)
+        return minV + frac * (maxV - minV)
+    }
+
+    Box(modifier.height(52.r)) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures { pos -> if (can) onChange(mapX(pos.x, size.width.toFloat())) }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        if (can) {
+                            change.consume()
+                            onChange(mapX(change.position.x, size.width.toFloat()))
+                        }
+                    }
+                },
+        ) {
+            val w = size.width
+            val h = size.height
+            val trackH = h * 0.68f
+            val top = (h - trackH) / 2f
+            // Outer dark leather/mahogany rim
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Color(0xFF5C2312), Color(0xFF2B0E07))),
+                Offset(0f, top),
+                Size(w, trackH),
+                CornerRadius(trackH / 2f),
+            )
+            // Inner warm wooden track
+            val pad = h * 0.1f
+            val innerH = trackH - pad * 2
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Color(0xFFDFA572), Color(0xFFC5824D), Color(0xFFA96534))),
+                Offset(pad, top + pad),
+                Size(w - pad * 2, innerH),
+                CornerRadius(innerH / 2f),
+            )
+            // Subtle wood-grain horizontal lines
+            for (i in 1..3) {
+                val gy = top + pad + innerH * i / 4f
+                drawLine(Color(0xFF78350F).copy(alpha = 0.16f), Offset(pad * 2, gy), Offset(w - pad * 2, gy), 1.5f)
+            }
+            drawRoundRect(
+                Color(0xFF3E160B).copy(alpha = 0.55f),
+                Offset(pad, top + pad),
+                Size(w - pad * 2, innerH),
+                CornerRadius(innerH / 2f),
+                style = Stroke(2.2f),
+            )
+            // Striker thumb
+            val usable = (w - w * 0.18f).coerceAtLeast(1f)
+            val frac = ((value - minV) / (maxV - minV)).coerceIn(0f, 1f)
+            val cx = w * 0.09f + frac * usable
+            val cy = h / 2f
+            val r = h * 0.44f
+            drawCircle(Color.Black.copy(alpha = if (enabled) 0.4f else 0.2f), r, Offset(cx + 2f, cy + 4f))
+            strikerFace(strikerStyle, Offset(cx, cy), r, strike, 0f)
+            if (!enabled) drawCircle(Color.Black.copy(alpha = 0.35f), r, Offset(cx, cy))
+        }
+    }
+}
+
+@Composable
+private fun CarromBoard(profile: GameProfile, match: CarromMatch, mode: CarromMode, flip: Boolean, myTurn: Boolean, fits: Boolean, modifier: Modifier, onRelease: () -> Unit) {
+    val equippedBoard = (profile.equipped(Slot.Board)?.colors ?: listOf(0xFFF0D2A0, 0xFF5B3216, 0xFF3A2413)).map { Color(it) }
+    val (board, accent) = remember(mode, equippedBoard) { modePalette(mode, equippedBoard) }
     val coins = (profile.equipped(Slot.Piece)?.colors ?: listOf(0xFFF3E3C3, 0xFF2B2622)).map { Color(it) }
     val strike = (profile.equipped(Slot.Striker)?.colors ?: listOf(0xFFFFF7E6, 0xFFC0392B)).map { Color(it) }
     val release by rememberUpdatedState(onRelease)
@@ -281,7 +377,7 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
     ) {
         val g = CarromGeo(size, flip)
         if (tilt) slabEdge(Offset(g.left, g.top), Size(g.side, g.side), 46 * g.k, board[1], 30 * g.k)
-        drawBoard(g, board)
+        drawBoard(g, board, accent)
         val s = match.state
         val run = match.run
         if (run == null) {
@@ -334,16 +430,31 @@ private fun CarromBoard(profile: GameProfile, match: CarromMatch, flip: Boolean,
     }
 }
 
-private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>) {
+private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>, accent: Color = Color(0xFFF59E0B)) {
     val k = g.k
     val s = Carrom.SIZE.toFloat()
     val o = Offset(g.left, g.top)
     // frame
     drawRoundRect(Brush.linearGradient(listOf(lerp(c[1], Color.White, 0.22f), c[1], lerp(c[1], Color.Black, 0.35f)), o, o + Offset(g.side, g.side)), o, Size(g.side, g.side), CornerRadius(46 * k))
+    // corner bumpers (Carrom Pool style)
+    val bump = 76 * k
+    drawRoundRect(accent, o + Offset(4 * k, 4 * k), Size(bump, 14 * k), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(4 * k, 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(g.side - bump - 4 * k, 4 * k), Size(bump, 14 * k), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(g.side - 18 * k, 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(4 * k, g.side - 18 * k), Size(bump, 14 * k), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(4 * k, g.side - bump - 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(g.side - bump - 4 * k, g.side - 18 * k), Size(bump, 14 * k), CornerRadius(7 * k))
+    drawRoundRect(accent, o + Offset(g.side - 18 * k, g.side - bump - 4 * k), Size(14 * k, bump), CornerRadius(7 * k))
     drawRoundRect(Color.Black.copy(alpha = 0.35f), o + Offset(3 * k, 3 * k), Size(g.side - 6 * k, g.side - 6 * k), CornerRadius(43 * k), style = Stroke(2.5f * k))
     // surface
     val p = o + Offset(FRAME * k, FRAME * k)
     drawRect(Brush.radialGradient(listOf(lerp(c[0], Color.White, 0.28f), c[0], lerp(c[0], Color.Black, 0.1f)), p + Offset(s / 2 * k, s / 2 * k), s * 0.78f * k), p, Size(s * k, s * k))
+    // subtle horizontal wood-grain lines
+    for (i in 1..28) {
+        val gy = p.y + s * k * i / 29f
+        drawLine(c[1].copy(alpha = 0.055f), Offset(p.x, gy), Offset(p.x + s * k, gy), 1.4f * k)
+    }
     // the frame's shadow on the surface
     for (i in 0..5) drawRect(Color.Black.copy(alpha = 0.05f), p, Size(s * k, s * k), style = Stroke((4 + i * 5) * k))
     val line = c[2]
@@ -356,12 +467,12 @@ private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>) {
         drawLine(line, g.at(lo, v), g.at(hi, v), 2.2f * k)
         drawLine(line, g.at(v, lo), g.at(v, hi), 2.2f * k)
     }
-    val red = Color(0xFFB3261E)
+    val red = accent
     for (far in booleanArrayOf(false, true)) for (end in floatArrayOf(lo, hi)) {
         val v = if (far) s - mid else mid
         for (at in listOf(g.at(end, v), g.at(v, end))) {
             drawCircle(line, 16 * k, at, style = Stroke(2.2f * k))
-            drawCircle(red, 11.5f * k, at)
+            drawCircle(red, 12.5f * k, at)
         }
     }
     // arrows towards the pockets
@@ -385,11 +496,12 @@ private fun DrawScope.drawBoard(g: CarromGeo, c: List<Color>) {
         drawLine(red.copy(alpha = 0.7f), m + Offset(cos(a).toFloat(), sin(a).toFloat()) * (20 * k), m + Offset(cos(a).toFloat(), sin(a).toFloat()) * (74 * k), 2.4f * k)
     }
     // pockets
-    for (x in floatArrayOf(Carrom.POCKET.toFloat(), s - Carrom.POCKET.toFloat())) for (y in floatArrayOf(Carrom.POCKET.toFloat(), s - Carrom.POCKET.toFloat())) {
+    val pr = Carrom.POCKET.toFloat()
+    for (x in floatArrayOf(pr, s - pr)) for (y in floatArrayOf(pr, s - pr)) {
         val at = g.at(x, y)
-        drawCircle(lerp(c[1], Color.Black, 0.3f), 27.5f * k, at)
-        drawCircle(Brush.radialGradient(listOf(Color.Black, Color(0xFF1A1411)), at, 24.5f * k), 24.5f * k, at)
-        drawCircle(Color.White.copy(alpha = 0.16f), 25.5f * k, at, style = Stroke(1.5f * k))
+        drawCircle(lerp(c[1], Color.Black, 0.3f), (pr + 3f) * k, at)
+        drawCircle(Brush.radialGradient(listOf(Color.Black, Color(0xFF1A1411)), at, pr * k), pr * k, at)
+        drawCircle(Color.White.copy(alpha = 0.16f), (pr + 1f) * k, at, style = Stroke(1.5f * k))
     }
 }
 

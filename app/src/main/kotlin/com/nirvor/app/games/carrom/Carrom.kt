@@ -321,8 +321,9 @@ class CarromState(
                 if (me == 1) pts1 = (pts1 - 10).coerceAtLeast(0) else pts2 = (pts2 - 10).coerceAtLeast(0)
             } else if (run.pocketed.isNotEmpty()) {
                 again = true
-                val gained = run.pocketed.sumOf { i ->
-                    when {
+                var gained = 0
+                for (i in run.pocketed) {
+                    gained += when {
                         i == Carrom.QUEEN -> 50
                         Carrom.owner(i) == 1 -> 20
                         else -> 10

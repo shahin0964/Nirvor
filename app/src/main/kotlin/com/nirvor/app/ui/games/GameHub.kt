@@ -52,6 +52,7 @@ import com.nirvor.app.games.ProfileData
 import com.nirvor.app.games.Slot
 import com.nirvor.app.islamic.bnNum
 import com.nirvor.app.ui.RText
+import com.nirvor.app.R
 import com.nirvor.app.ui.r
 import com.nirvor.app.ui.tools.ToolScaffold
 
@@ -70,7 +71,7 @@ fun GameHubScreen(name: String, onBack: () -> Unit, onOpen: (GameId) -> Unit) {
     val day = LocalDate.now().toEpochDay()
     val waiting = player.events.waiting(day)
     BackHandler(enabled = tab != 0) { tab = 0 }
-    ToolScaffold("Game Hub", "দেশি খেলা, অফলাইন ও অনলাইন", onBack) {
+    ToolScaffold("Game Hub", "দেশি খেলা, অফলাইন ও অনলাইন", onBack, backgroundRes = R.drawable.game_hub_bg) {
         HubHeader(player, profiles, name)
         HubTabs(
             listOf("🎮" to "গেম", "🎯" to "মিশন" + if (waiting > 0) " ${bnNum(waiting)}" else "", "👤" to "আমি"),

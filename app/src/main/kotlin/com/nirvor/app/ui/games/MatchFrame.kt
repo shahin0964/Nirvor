@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,9 +46,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import com.nirvor.app.R
 import com.nirvor.app.games.BotLevel
 import com.nirvor.app.games.GameId
 import com.nirvor.app.games.GameProfile
@@ -281,27 +285,45 @@ internal fun MatchFrame(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(C.Sheet)) {
-        val sub = if ((rival as? Rival.Bot)?.nick != null) "অনলাইন · বট খেলোয়াড়" else if (bot != null) "বট · ${bot.bn}" else if (session != null) "অনলাইন ম্যাচ" else "দুজনের খেলা"
-        PageHeader(profile.game.title, sub, onBack = { if (result != null || (turns < 2 && session == null)) leave() else leaving = true })
-        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 18.r, vertical = 6.r)) {
-            bar(3 - me)
-            board(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.r))
-            Box(Modifier.fillMaxWidth().height(34.r), contentAlignment = Alignment.Center) {
-                RText(note, 18, FontWeight.SemiBold, CoinInk, align = TextAlign.Center)
+    val hasCarromBg = profile.game == GameId.Carrom
+    Box(Modifier.fillMaxSize().background(C.Sheet)) {
+        if (hasCarromBg) {
+            Image(
+                painter = painterResource(R.drawable.carrom_bg),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        Column(Modifier.fillMaxSize()) {
+            val sub = if ((rival as? Rival.Bot)?.nick != null) "অনলাইন · বট খেলোয়াড়" else if (bot != null) "বট · ${bot.bn}" else if (session != null) "অনলাইন ম্যাচ" else "দুজনের খেলা"
+            Box(if (hasCarromBg) Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.84f)) else Modifier.fillMaxWidth()) {
+                PageHeader(profile.game.title, sub, onBack = { if (result != null || (turns < 2 && session == null)) leave() else leaving = true })
             }
-            bar(me)
-            Spacer(Modifier.height(10.r))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.r, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                buttons()
-                SmallButton("💬", Color(profile.game.colorB)) { showChat = !showChat }
-                SmallButton(if (profile.player.sound) "🔊" else "🔇", Color(profile.game.colorB)) { profile.player.switchSound() }
-                SmallButton(if (profile.player.tilt) "🧊" else "⬜", Color(profile.game.colorB)) { profile.player.switchTilt() }
-            }
+            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 18.r, vertical = 6.r)) {
+                bar(3 - me)
+                board(Modifier.fillMaxWidth().weight(1f).padding(vertical = 8.r))
+                Box(Modifier.fillMaxWidth().height(34.r), contentAlignment = Alignment.Center) {
+                    if (note.isNotEmpty() && hasCarromBg) {
+                        Box(Modifier.clip(RoundedCornerShape(10.r)).background(Color.White.copy(alpha = 0.88f)).padding(horizontal = 12.r, vertical = 3.r)) {
+                            RText(note, 18, FontWeight.SemiBold, CoinInk, align = TextAlign.Center)
+                        }
+                    } else {
+                        RText(note, 18, FontWeight.SemiBold, CoinInk, align = TextAlign.Center)
+                    }
+                }
+                bar(me)
+                Spacer(Modifier.height(10.r))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.r, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    buttons()
+                    SmallButton("💬", Color(profile.game.colorB)) { showChat = !showChat }
+                    SmallButton(if (profile.player.sound) "🔊" else "🔇", Color(profile.game.colorB)) { profile.player.switchSound() }
+                    SmallButton(if (profile.player.tilt) "🧊" else "⬜", Color(profile.game.colorB)) { profile.player.switchTilt() }
+                }
             if (showChat) {
                 Column(
                     Modifier
@@ -335,6 +357,7 @@ internal fun MatchFrame(
                 }
             }
             Spacer(Modifier.height(6.r))
+        }
         }
     }
 

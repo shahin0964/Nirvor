@@ -1,5 +1,7 @@
 package com.nirvor.app.ui.tools
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,18 +62,32 @@ fun ToolScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     scroll: Boolean = true,
+    @DrawableRes backgroundRes: Int? = null,
+    headerFrost: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(C.Sheet)) {
-        PageHeader(title, subtitle, onBack, actions)
-        val base = Modifier.fillMaxWidth().weight(1f)
-        Column(
-            (if (scroll) base.verticalScroll(rememberScrollState()) else base)
-                .navigationBarsPadding()
-                .padding(start = 22.r, end = 22.r, top = 4.r, bottom = 30.r),
-            verticalArrangement = Arrangement.spacedBy(16.r),
-            content = content,
-        )
+    Box(Modifier.fillMaxSize().background(C.Sheet)) {
+        if (backgroundRes != null) {
+            Image(
+                painter = painterResource(backgroundRes),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        Column(Modifier.fillMaxSize()) {
+            Box(if (headerFrost) Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.82f)) else Modifier.fillMaxWidth()) {
+                PageHeader(title, subtitle, onBack, actions)
+            }
+            val base = Modifier.fillMaxWidth().weight(1f)
+            Column(
+                (if (scroll) base.verticalScroll(rememberScrollState()) else base)
+                    .navigationBarsPadding()
+                    .padding(start = 22.r, end = 22.r, top = 4.r, bottom = 30.r),
+                verticalArrangement = Arrangement.spacedBy(16.r),
+                content = content,
+            )
+        }
     }
 }
 

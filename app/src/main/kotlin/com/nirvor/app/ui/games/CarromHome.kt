@@ -46,6 +46,7 @@ import com.nirvor.app.games.Hub
 import com.nirvor.app.games.Slot
 import com.nirvor.app.games.Stores
 import com.nirvor.app.games.carrom.CarromMode
+import com.nirvor.app.R
 import com.nirvor.app.islamic.bnNum
 import com.nirvor.app.ui.RText
 import com.nirvor.app.ui.r
@@ -134,7 +135,7 @@ internal fun CarromHome(
         Stores.of(game).count { it.boxOnly && !profile.owns(it) && profile.shardCount(it.id) >= it.shardsNeed }
     }
 
-    ToolScaffold(game.title, game.sub, onBack) {
+    ToolScaffold(game.title, game.sub, onBack, backgroundRes = R.drawable.carrom_bg, headerFrost = true) {
         ProfileHeader(game, profile, shownName)
 
         HubTabs(
